@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  password      String
+  name          String
+  role          Role      @default(BUYER)
+  cpf           String?   @unique
+  phone         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  organizedEvents Event[]  @relation("Organizer")
+  orders         Order[]
+  validations    Ticket[] @relation("Validator")
+}
+
+enum Role {
+  BUYER
+  ORGANIZER
+  ADMIN
+}
+
+model Event {
+  id          String   @id @default(uuid())
+  title       String
+  description String   @db.Text
+  date        DateTime
+  location    String
+  bannerUrl   String?
+  category    String
+  status      EventStatus @default(DRAFT)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  organizerId String
+  organizer   User   @relation("Organizer", fields: [organizerId], references: [id])
+  ticketTypes TicketType[]
+  orders      Order[]
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+model TicketType {
+  id          String  @id @default(uuid())
+  name        String
+  description String?
+  price       Float
+  quantity    Int
+  soldCount   Int     @default(0)
+  
+  eventId String
+  event   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tickets Ticket[]
+}
+
+model Order {
+  id              String      @id @default(uuid())
+  totalPrice      Float
+  status          OrderStatus @default(PENDING)
+  paymentId       String?     @unique
+  paymentMethod   String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  
+  userId  String
+  user    User     @relation(fields: [userId], references: [id])
+  eventId String
+  event   Event    @relation(fields: [eventId], references: [id])
+  tickets Ticket[]
+}
+
+enum OrderStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REFUNDED
+}
+
+model Ticket {
+  id           String    @id @default(uuid())
+  qrCode       String    @unique
+  qrCodeHash   String
+  usedAt       DateTime?
+  validatedBy  String?
+  createdAt    DateTime  @default(now())
+  
+  orderId      String
+  order        Order      @relation(fields: [orderId], references: [id])
+  ticketTypeId String
+  ticketType   TicketType @relation(fields: [ticketTypeId], references: [id])
+  validator    User?      @relation("Validator", fields: [validatedBy], references: [id])
+}
