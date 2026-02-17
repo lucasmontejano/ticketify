@@ -1,0 +1,16 @@
+DROP INDEX IF EXISTS idx_users_registration_ip;
+DROP INDEX IF EXISTS idx_users_cpf;
+DROP INDEX IF EXISTS idx_login_attempts_user_id;
+DROP INDEX IF EXISTS idx_login_attempts_created_at;
+DROP INDEX IF EXISTS idx_login_attempts_email;
+DROP INDEX IF EXISTS idx_login_attempts_ip;
+DROP TABLE IF EXISTS login_attempts;
+ALTER TABLE users DROP COLUMN IF EXISTS registration_user_agent;
+ALTER TABLE users DROP COLUMN IF EXISTS registration_ip;
+ALTER TABLE users DROP COLUMN IF EXISTS locked_until;
+ALTER TABLE users DROP COLUMN IF EXISTS failed_login_attempts;
+ALTER TABLE users DROP COLUMN IF EXISTS role;
+ALTER TABLE users DROP COLUMN IF EXISTS cpf;
+ALTER TABLE users DROP COLUMN IF EXISTS password_hash;
+ALTER TABLE users DROP COLUMN IF EXISTS name;
+DROP TYPE IF EXISTS user_role;

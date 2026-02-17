@@ -1,37 +1,158 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Ticketify
 
-## Getting Started
+Plataforma brasileira de venda de ingressos online, com arquitetura frontend/backend separada.
 
+## Tecnologias
 
-First, run the development server:
+### Frontend
+- **Next.js 16** (App Router) + **React 19** + **TypeScript**
+- **Tailwind CSS 4** para estilização
+- **date-fns** para formatação de datas
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+### Backend
+- **Go** com framework **Gin**
+- **PostgreSQL 16** (driver pgx, queries via sqlc)
+- **Redis 7** para cache e rate limiting
+- **JWT** para autenticação
+- **MercadoPago SDK** para pagamentos
+- **Zap** para logging estruturado
+- **golang-migrate** para migrações de banco
+
+### Infraestrutura
+- **Docker Compose** para PostgreSQL e Redis em desenvolvimento
+- **Air** para hot reload do Go em desenvolvimento
+
+## Estrutura do Projeto
+
+```
+ticketify/
+├── src/                          # Frontend Next.js
+│   ├── app/
+│   │   ├── (auth)/               # Páginas de login e registro
+│   │   ├── events/               # Listagem de eventos
+│   │   ├── layout.tsx            # Layout raiz
+│   │   ├── page.tsx              # Página inicial
+│   │   └── globals.css
+│   ├── components/
+│   │   ├── forms/                # LoginForm, RegisterForm
+│   │   ├── layout/               # Navbar, Footer
+│   │   └── ui/                   # Button, Card, Input
+│   └── lib/
+│       ├── api-client.ts         # Cliente HTTP para API Go
+│       └── utils.ts              # Validação (CPF, email, senha)
+│
+├── ticketify-api/                # Backend Go
+│   ├── cmd/server/main.go        # Ponto de entrada
+│   ├── internal/
+│   │   ├── config/               # Configurações
+│   │   ├── domain/               # Modelos de domínio
+│   │   │   ├── user/
+│   │   │   ├── event/
+│   │   │   ├── order/
+│   │   │   └── ticket/
+│   │   ├── handler/              # Handlers HTTP
+│   │   ├── middleware/           # Auth, rate-limit, fraud-check
+│   │   ├── repository/
+│   │   │   ├── postgres/         # Queries SQL
+│   │   │   └── redis/            # Cache
+│   │   ├── fraud/                # Detecção de fraude
+│   │   └── payment/              # Integração MercadoPago
+│   ├── migrations/               # Migrações SQL
+│   ├── docker-compose.yml        # PostgreSQL + Redis
+│   ├── .air.toml                 # Config do hot reload
+│   ├── .env                      # Variáveis de ambiente
+│   └── go.mod
+│
+├── package.json                  # Dependências do frontend
+├── CLAUDE.md                     # Instruções para Claude Code
+└── README.md
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Setup
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Pré-requisitos
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **Node.js** 18+
+- **Go** 1.22+
+- **Docker** e **Docker Compose**
+- **Air** (`go install github.com/air-verse/air@latest`)
+- **migrate** (`go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@latest`)
 
-## Learn More
+### 1. Subir os containers (PostgreSQL + Redis)
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+cd ticketify-api
+docker-compose up -d
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### 2. Rodar as migrações
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+cd ticketify-api
+migrate -path migrations -database "postgres://postgres:postgres@localhost:5433/ticketify_dev?sslmode=disable" up
+```
 
-## Deploy on Vercel
+### 3. Iniciar o backend Go
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+cd ticketify-api
+air
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+O servidor inicia em `http://localhost:8080`. Teste com `http://localhost:8080/health`.
+
+### 4. Iniciar o frontend Next.js
+
+```bash
+# Na raiz do projeto
+npm install
+npm run dev
+```
+
+O frontend inicia em `http://localhost:3000`.
+
+## Variáveis de Ambiente
+
+### Frontend (`.env.local` na raiz)
+
+| Variável | Descrição | Default |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | URL do backend Go | `http://localhost:8080` |
+
+### Backend (`ticketify-api/.env`)
+
+| Variável | Descrição | Default |
+|---|---|---|
+| `ENV` | Ambiente (development/production) | `development` |
+| `PORT` | Porta do servidor | `8080` |
+| `FRONTEND_URL` | URL do frontend (CORS) | `http://localhost:3000` |
+| `DATABASE_URL` | String de conexão PostgreSQL | - |
+| `REDIS_URL` | Endereço do Redis | `localhost:6379` |
+| `JWT_SECRET` | Secret para tokens JWT | - |
+| `MERCADOPAGO_ACCESS_TOKEN` | Token de acesso MercadoPago | - |
+| `MERCADOPAGO_WEBHOOK_SECRET` | Secret para validar webhooks | - |
+
+## API Endpoints
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/health` | Health check |
+| GET | `/v1/ping` | Teste de conectividade |
+
+> Endpoints de autenticação, eventos, pedidos e pagamentos serão implementados progressivamente.
+
+## Comandos Úteis
+
+```bash
+# Parar containers
+cd ticketify-api && docker-compose down
+
+# Reverter última migração
+migrate -path migrations -database "postgres://postgres:postgres@localhost:5433/ticketify_dev?sslmode=disable" down 1
+
+# Build de produção do frontend
+npm run build
+
+# Build do binário Go
+cd ticketify-api && go build -o ticketify-api ./cmd/server
+```

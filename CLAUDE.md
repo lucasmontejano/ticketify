@@ -4,42 +4,58 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Ticketify is a Brazilian online ticket sales platform (pt-BR locale) built with Next.js 16 (App Router), React 19, TypeScript, Prisma 6 with PostgreSQL, and Tailwind CSS 4. Payments are processed via MercadoPago.
+Ticketify is a Brazilian online ticket sales platform (pt-BR locale) with a **separated frontend/backend architecture**:
+
+- **Frontend (root `/`):** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4
+- **Backend (`/ticketify-api/`):** Go (Gin framework), PostgreSQL (raw SQL via sqlc), Redis, MercadoPago payments
 
 ## Commands
 
-- `npm run dev` — Start dev server
+### Frontend (root directory)
+- `npm run dev` — Start Next.js dev server (port 3000)
 - `npm run build` — Production build
-- `npm run lint` — ESLint (next/core-web-vitals + typescript configs)
-- `npx prisma generate` — Regenerate Prisma client after schema changes
-- `npx prisma migrate dev` — Create and apply database migrations
-- `npx prisma db push` — Push schema changes without migrations (dev only)
+- `npm run lint` — ESLint
+
+### Backend (`ticketify-api/`)
+- `air` — Start Go dev server with hot reload (port 8080)
+- `go run ./cmd/server` — Start Go server directly
+- `go build ./cmd/server` — Build binary
+- `docker-compose up -d` — Start PostgreSQL + Redis containers
+- `docker-compose down` — Stop containers
+- `migrate -path migrations -database "$DATABASE_URL" up` — Run database migrations
+- `migrate -path migrations -database "$DATABASE_URL" down` — Rollback migrations
 
 ## Architecture
 
-**Next.js App Router** with `src/` directory. Path alias `@/*` maps to `./src/*`.
-
-**Route groups:**
+### Frontend (Next.js)
+- **App Router** with `src/` directory. Path alias `@/*` maps to `./src/*`.
 - `src/app/(auth)/` — Login and register pages
-- `src/app/api/auth/` — Auth API routes (login, register) using bcryptjs for password hashing
 - `src/app/events/` — Event browsing
+- `src/components/` — Reusable UI components (Button, Card, Input, Navbar, Footer)
+- `src/components/forms/` — LoginForm, RegisterForm (call Go API via `NEXT_PUBLIC_API_URL`)
+- `src/lib/api-client.ts` — Typed HTTP client for Go API communication
+- `src/lib/utils.ts` — Client-side validation (CPF, email, password)
 
-**Key libraries and integrations:**
-- `src/lib/prisma.ts` — Singleton PrismaClient (global caching in dev to avoid hot-reload connection exhaustion)
-- `src/lib/mercadopago/` — MercadoPago payment client, payment handler, webhook validator
-- `src/lib/security/` — Encryption (crypto-js), fraud detection, rate limiting (Upstash Redis + ratelimit), input validation (zod)
-- `src/lib/monitoring/` — Logging and alerts (Sentry integration via `@sentry/nextjs`)
-- `src/middleware/` — Auth, fraud-check, and rate-limit middleware
-- `src/types/payment.ts` — Payment-related TypeScript types
+### Backend (Go)
+- `cmd/server/main.go` — Entry point, Gin router setup, CORS config
+- `internal/domain/` — Domain models (user, event, order, ticket)
+- `internal/handler/` — HTTP handlers
+- `internal/repository/postgres/` — Database queries
+- `internal/repository/redis/` — Redis cache/rate limiting
+- `internal/middleware/` — Auth, fraud-check, rate-limit middleware
+- `internal/fraud/` — Fraud detection logic
+- `internal/payment/` — MercadoPago integration
+- `migrations/` — SQL migration files (golang-migrate)
 
-**Data model** (Prisma, `prisma/schema.prisma`):
-- User (roles: BUYER, ORGANIZER, ADMIN) → Event (organizer) → TicketType → Ticket (with QR code)
-- Order links User to Event with payment status tracking (PENDING → APPROVED/REJECTED/REFUNDED)
-
-**UI:** Reusable components in `src/components/ui/` (Button, Card, Input) and layout components (Navbar, Footer). Uses Inter font.
+### Key integrations
+- **Payments:** MercadoPago (Go SDK)
+- **Database:** PostgreSQL 16 via pgx driver
+- **Cache/Rate limiting:** Redis 7
+- **Auth:** JWT (golang-jwt)
 
 ## Conventions
 
 - All user-facing text is in Brazilian Portuguese (pt-BR)
 - UUIDs for all database primary keys
-- Validation utilities in `src/lib/utils.ts` include CPF validation/formatting (Brazilian tax ID)
+- Frontend communicates with backend exclusively via REST API (`NEXT_PUBLIC_API_URL`)
+- API routes are versioned under `/v1/`
