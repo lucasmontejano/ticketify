@@ -7,22 +7,38 @@ import (
 )
 
 type Config struct {
-	Port        string
-	DatabaseURL string
-	JWTSecret   string
-	FrontendURL string
-	Env         string
-	BcryptCost  int
+	Port                    string
+	DatabaseURL             string
+	RedisURL                string
+	JWTSecret               string
+	FrontendURL             string
+	Env                     string
+	BcryptCost              int
+	MercadoPagoAccessToken  string
+	MercadoPagoWebhookSecret string
+	SMTPHost                 string
+	SMTPPort                 string
+	SMTPUsername              string
+	SMTPPassword              string
+	SMTPFrom                  string
 }
 
 func Load() (*Config, error) {
 	cfg := &Config{
 		Port:        getEnv("PORT", "8080"),
 		DatabaseURL: os.Getenv("DATABASE_URL"),
+		RedisURL:    getEnv("REDIS_URL", "redis://localhost:6379"),
 		JWTSecret:   os.Getenv("JWT_SECRET"),
 		FrontendURL: getEnv("FRONTEND_URL", "http://localhost:3000"),
 		Env:         getEnv("ENV", "development"),
-		BcryptCost:  getEnvInt("BCRYPT_COST", 12),
+		BcryptCost:              getEnvInt("BCRYPT_COST", 12),
+		MercadoPagoAccessToken:  os.Getenv("MERCADOPAGO_ACCESS_TOKEN"),
+		MercadoPagoWebhookSecret: os.Getenv("MERCADOPAGO_WEBHOOK_SECRET"),
+		SMTPHost:                 os.Getenv("SMTP_HOST"),
+		SMTPPort:                 getEnv("SMTP_PORT", "587"),
+		SMTPUsername:              os.Getenv("SMTP_USERNAME"),
+		SMTPPassword:              os.Getenv("SMTP_PASSWORD"),
+		SMTPFrom:                  getEnv("SMTP_FROM", "noreply@ticketify.com.br"),
 	}
 
 	if cfg.DatabaseURL == "" {

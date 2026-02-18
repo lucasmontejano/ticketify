@@ -1,22 +1,44 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
-class APIError extends Error {
-  constructor(public status: number, public data: unknown) {
-    super(`API Error ${status}`);
+export class APIError extends Error {
+  constructor(public status: number, public data: Record<string, unknown>) {
+    super(data?.error ? String(data.error) : `API Error ${status}`);
   }
+}
+
+function getToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem('token');
+}
+
+function handleUnauthorized() {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+  window.location.href = '/login';
 }
 
 async function apiRequest<T>(
   endpoint: string,
-  token?: string,
-  options?: RequestInit
+  options?: RequestInit & { skipAuth?: boolean }
 ): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
 
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+  if (!options?.skipAuth) {
+    const token = getToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+  }
+
+  // Attach device fingerprint if available
+  if (typeof window !== 'undefined') {
+    const fp = sessionStorage.getItem('device_fp');
+    if (fp) {
+      headers['X-Device-Fingerprint'] = fp;
+    }
   }
 
   const response = await fetch(`${API_URL}${endpoint}`, {
@@ -27,6 +49,11 @@ async function apiRequest<T>(
     },
   });
 
+  if (response.status === 401) {
+    handleUnauthorized();
+    throw new APIError(401, { error: 'Sessão expirada' });
+  }
+
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
     throw new APIError(response.status, error);
@@ -35,30 +62,293 @@ async function apiRequest<T>(
   return response.json();
 }
 
-export const api = {
-  health: () => apiRequest<{ status: string }>('/health'),
+// Auth types
+interface AuthResponse {
+  token: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    cpf?: string;
+    role: 'BUYER' | 'ORGANIZER' | 'ADMIN';
+    email_verified: boolean;
+    trust_score: number;
+  };
+}
 
-  events: {
-    list: (token?: string) =>
-      apiRequest<unknown[]>('/v1/events', token),
-    getById: (id: string, token?: string) =>
-      apiRequest<unknown>(`/v1/events/${id}`, token),
+interface RegisterResponse {
+  user: AuthResponse['user'];
+}
+
+interface RegisterData {
+  name: string;
+  email: string;
+  cpf: string;
+  password: string;
+}
+
+interface LoginData {
+  email: string;
+  password: string;
+}
+
+// Event types
+export interface Event {
+  id: string;
+  name: string;
+  description: string;
+  venue: string;
+  city: string;
+  state: string;
+  category: string;
+  event_date: string;
+  total_tickets: number;
+  available_tickets: number;
+  price: number;
+  image_url?: string;
+  is_active: boolean;
+  organizer_id: string;
+  created_at: string;
+}
+
+export interface EventListResponse {
+  events: Event[];
+  total: number;
+  page: number;
+  per_page: number;
+}
+
+interface CreateEventData {
+  name: string;
+  description: string;
+  venue: string;
+  city: string;
+  state: string;
+  category: string;
+  event_date: string;
+  total_tickets: number;
+  price: number;
+  image_url?: string;
+}
+
+// Order types
+export interface Order {
+  id: string;
+  event_id: string;
+  user_id: string;
+  quantity: number;
+  amount: number;
+  status: string;
+  created_at: string;
+  event?: Event;
+}
+
+export interface Ticket {
+  id: string;
+  order_id: string;
+  event_id: string;
+  user_id: string;
+  code: string;
+  is_used: boolean;
+  used_at?: string;
+  created_at: string;
+  event?: Event;
+}
+
+export interface Attendee {
+  ticket_id: string;
+  code: string;
+  is_used: boolean;
+  used_at: string | null;
+  name: string;
+  email: string;
+}
+
+export interface AdminStats {
+  total_users: number;
+  total_events: number;
+  total_orders: number;
+  total_tickets: number;
+  total_revenue: number;
+}
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  trust_score: number;
+  is_blocked: boolean;
+  fraud_flags: number;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface FraudLog {
+  id: string;
+  order_id: string | null;
+  user_id: string | null;
+  risk_level: string;
+  score: number;
+  reason: string;
+  blocked: boolean;
+  created_at: string;
+}
+
+export interface Alert {
+  id: string;
+  type: string;
+  severity: string;
+  title: string;
+  message: string;
+  metadata: Record<string, unknown>;
+  acknowledged: boolean;
+  acknowledged_by: string | null;
+  acknowledged_at: string | null;
+  created_at: string;
+}
+
+export interface AdminOrder {
+  id: string;
+  user_id: string;
+  event_id: string;
+  quantity: number;
+  amount: number;
+  status: string;
+  fraud_score: number;
+  is_high_risk: boolean;
+  created_at: string;
+}
+
+export const api = {
+  health: () => apiRequest<{ status: string }>('/health', { skipAuth: true }),
+
+  auth: {
+    register: (data: RegisterData) =>
+      apiRequest<RegisterResponse>('/v1/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(data),
+        skipAuth: true,
+      }),
+    login: (data: LoginData) =>
+      apiRequest<AuthResponse>('/v1/auth/login', {
+        method: 'POST',
+        body: JSON.stringify(data),
+        skipAuth: true,
+      }),
+    logout: () =>
+      apiRequest<{ message: string }>('/v1/auth/logout', {
+        method: 'POST',
+      }),
+    refresh: () =>
+      apiRequest<AuthResponse>('/v1/auth/refresh', {
+        method: 'POST',
+      }),
   },
 
-  orders: {
-    create: (data: unknown, token: string) =>
-      apiRequest<unknown>('/v1/orders', token, {
+  events: {
+    list: (params?: { page?: number; category?: string; city?: string; search?: string }) => {
+      const searchParams = new URLSearchParams();
+      if (params?.page) searchParams.set('page', String(params.page));
+      if (params?.category) searchParams.set('category', params.category);
+      if (params?.city) searchParams.set('city', params.city);
+      if (params?.search) searchParams.set('search', params.search);
+      const qs = searchParams.toString();
+      return apiRequest<EventListResponse>(`/v1/events${qs ? `?${qs}` : ''}`, { skipAuth: true });
+    },
+    getById: (id: string) =>
+      apiRequest<{ event: Event }>(`/v1/events/${id}`, { skipAuth: true }),
+    create: (data: CreateEventData) =>
+      apiRequest<{ event: Event }>('/v1/events', {
         method: 'POST',
         body: JSON.stringify(data),
       }),
-    listMine: (token: string) =>
-      apiRequest<unknown[]>('/v1/orders/me', token),
+    update: (id: string, data: Partial<CreateEventData>) =>
+      apiRequest<{ event: Event }>(`/v1/events/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      }),
+    delete: (id: string) =>
+      apiRequest<{ message: string }>(`/v1/events/${id}`, {
+        method: 'DELETE',
+      }),
+    listMine: () =>
+      apiRequest<EventListResponse>('/v1/dashboard/events'),
+  },
+
+  orders: {
+    create: (data: { event_id: string; quantity: number }) =>
+      apiRequest<{ order: Order }>('/v1/orders', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    listMine: () =>
+      apiRequest<{ orders: Order[] }>('/v1/orders/me'),
+    getById: (id: string) =>
+      apiRequest<{ order: Order }>(`/v1/orders/${id}`),
+    cancel: (id: string) =>
+      apiRequest<{ order: Order }>(`/v1/orders/${id}/cancel`, {
+        method: 'POST',
+      }),
+  },
+
+  tickets: {
+    listMine: () =>
+      apiRequest<{ tickets: Ticket[] }>('/v1/tickets/me'),
+    getById: (id: string) =>
+      apiRequest<{ ticket: Ticket }>(`/v1/tickets/${id}`),
+    validate: (id: string) =>
+      apiRequest<{ valid: boolean; ticket: Ticket }>(`/v1/tickets/${id}/validate`, {
+        method: 'POST',
+      }),
   },
 
   payments: {
-    createPreference: (orderId: string, token: string) =>
-      apiRequest<unknown>(`/v1/payments/preference/${orderId}`, token, {
+    createPreference: (orderId: string) =>
+      apiRequest<{ init_point: string }>(`/v1/payments/preference/${orderId}`, {
         method: 'POST',
       }),
+  },
+
+  dashboard: {
+    getRevenue: () =>
+      apiRequest<{ revenue: { total_revenue: number; total_tickets: number; total_events: number } }>('/v1/dashboard/revenue'),
+    getEventStats: (eventId: string) =>
+      apiRequest<{ stats: { tickets_sold: number; total_orders: number; revenue: number } }>(`/v1/dashboard/events/${eventId}/stats`),
+    getAttendees: (eventId: string) =>
+      apiRequest<{ attendees: Attendee[] }>(`/v1/dashboard/events/${eventId}/attendees`),
+  },
+
+  admin: {
+    getStats: () =>
+      apiRequest<{ stats: AdminStats }>('/v1/admin/stats'),
+    listUsers: () =>
+      apiRequest<{ users: AdminUser[] }>('/v1/admin/users'),
+    getUser: (id: string) =>
+      apiRequest<{ user: AdminUser }>(`/v1/admin/users/${id}`),
+    blockUser: (id: string, reason: string) =>
+      apiRequest<{ message: string }>(`/v1/admin/users/${id}/block`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      }),
+    unblockUser: (id: string) =>
+      apiRequest<{ message: string }>(`/v1/admin/users/${id}/unblock`, {
+        method: 'POST',
+      }),
+    getFraudLogs: () =>
+      apiRequest<{ fraud_logs: FraudLog[] }>('/v1/admin/fraud-logs'),
+    listOrders: () =>
+      apiRequest<{ orders: AdminOrder[] }>('/v1/admin/orders'),
+    getAlerts: (params?: { severity?: string; acknowledged?: string }) => {
+      const searchParams = new URLSearchParams();
+      if (params?.severity) searchParams.set('severity', params.severity);
+      if (params?.acknowledged) searchParams.set('acknowledged', params.acknowledged);
+      const qs = searchParams.toString();
+      return apiRequest<{ alerts: Alert[] }>(`/v1/admin/alerts${qs ? `?${qs}` : ''}`);
+    },
+    acknowledgeAlert: (id: string) =>
+      apiRequest<{ message: string }>(`/v1/admin/alerts/${id}/acknowledge`, { method: 'POST' }),
+    getAlertCount: () =>
+      apiRequest<{ count: number }>('/v1/admin/alerts/count'),
   },
 };

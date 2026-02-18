@@ -1,15 +1,15 @@
-// src/components/forms/LoginForm.tsx
 'use client';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
+import { useAuth } from '@/contexts/AuthContext';
+import { api, APIError } from '@/lib/api-client';
 
 export default function LoginForm() {
   const router = useRouter();
+  const { login } = useAuth();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -20,7 +20,7 @@ export default function LoginForm() {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value
+      [e.target.name]: e.target.value,
     });
     setError('');
   };
@@ -31,29 +31,22 @@ export default function LoginForm() {
     setError('');
 
     try {
-      const response = await fetch(`${API_URL}/v1/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
-      });
+      const data = await api.auth.login(formData);
+      login(data.token, data.user);
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        setError(data.error || 'Erro ao fazer login');
-        return;
-      }
-
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('user', JSON.stringify(data.user));
-      
       if (data.user.role === 'ORGANIZER') {
         router.push('/dashboard');
+      } else if (data.user.role === 'ADMIN') {
+        router.push('/admin');
       } else {
         router.push('/events');
       }
-    } catch (error) {
-      setError('Erro ao conectar com servidor');
+    } catch (err) {
+      if (err instanceof APIError) {
+        setError(err.message);
+      } else {
+        setError('Erro ao conectar com servidor');
+      }
     } finally {
       setIsLoading(false);
     }

@@ -1,45 +1,19 @@
-// src/components/layout/Navbar.tsx
 'use client';
 
 import Link from 'next/link';
-import { useRouter, usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import Button from '@/components/ui/Button';
-
-interface User {
-  id: string;
-  name: string;
-  email: string;
-  role: 'BUYER' | 'ORGANIZER' | 'ADMIN';
-}
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function Navbar() {
   const router = useRouter();
-  const pathname = usePathname();
-  const [user, setUser] = useState<User | null>(null);
+  const { user, logout, isLoading } = useAuth();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
-  useEffect(() => {
-    // Verifica se usuário está logado
-    const userData = localStorage.getItem('user');
-    if (userData) {
-      try {
-        setUser(JSON.parse(userData));
-      } catch (error) {
-        console.error('Erro ao parsear dados do usuário:', error);
-        localStorage.removeItem('user');
-      }
-    }
-  }, [pathname]); // Recarrega quando muda de página
-
-  const handleLogout = () => {
-    localStorage.removeItem('user');
-    setUser(null);
+  const handleLogout = async () => {
+    await logout();
     router.push('/');
-  };
-
-  const isActive = (path: string) => {
-    return pathname === path;
   };
 
   return (
@@ -54,50 +28,43 @@ export default function Navbar() {
 
           {/* Desktop Navigation */}
           <div className="hidden md:flex items-center space-x-8">
-            <Link 
-              href="/events" 
-              className={`text-sm font-medium transition-colors ${
-                isActive('/events')
-                  ? 'text-blue-600'
-                  : 'text-gray-700 hover:text-blue-600'
-              }`}
+            <Link
+              href="/events"
+              className="text-sm font-medium text-gray-700 hover:text-blue-600 transition-colors"
             >
               Eventos
             </Link>
 
             {user?.role === 'ORGANIZER' && (
               <>
-                <Link 
-                  href="/dashboard" 
-                  className={`text-sm font-medium transition-colors ${
-                    isActive('/dashboard')
-                      ? 'text-blue-600'
-                      : 'text-gray-700 hover:text-blue-600'
-                  }`}
+                <Link
+                  href="/dashboard"
+                  className="text-sm font-medium text-gray-700 hover:text-blue-600 transition-colors"
                 >
                   Meus Eventos
                 </Link>
-                <Link 
-                  href="/events/create" 
-                  className={`text-sm font-medium transition-colors ${
-                    isActive('/events/create')
-                      ? 'text-blue-600'
-                      : 'text-gray-700 hover:text-blue-600'
-                  }`}
+                <Link
+                  href="/events/create"
+                  className="text-sm font-medium text-gray-700 hover:text-blue-600 transition-colors"
                 >
                   Criar Evento
                 </Link>
               </>
             )}
 
+            {user?.role === 'ADMIN' && (
+              <Link
+                href="/admin"
+                className="text-sm font-medium text-gray-700 hover:text-blue-600 transition-colors"
+              >
+                Admin
+              </Link>
+            )}
+
             {user && (
-              <Link 
-                href="/orders" 
-                className={`text-sm font-medium transition-colors ${
-                  isActive('/orders')
-                    ? 'text-blue-600'
-                    : 'text-gray-700 hover:text-blue-600'
-                }`}
+              <Link
+                href="/orders"
+                className="text-sm font-medium text-gray-700 hover:text-blue-600 transition-colors"
               >
                 Meus Ingressos
               </Link>
@@ -106,19 +73,21 @@ export default function Navbar() {
 
           {/* Auth Buttons */}
           <div className="hidden md:flex items-center space-x-3">
-            {user ? (
+            {isLoading ? (
+              <div className="h-8 w-20 bg-gray-200 rounded animate-pulse" />
+            ) : user ? (
               <div className="flex items-center space-x-3">
                 <div className="text-right">
                   <p className="text-sm font-medium text-gray-900">
                     {user.name.split(' ')[0]}
                   </p>
                   <p className="text-xs text-gray-500">
-                    {user.role === 'ORGANIZER' ? 'Organizador' : 'Comprador'}
+                    {user.role === 'ORGANIZER' ? 'Organizador' : user.role === 'ADMIN' ? 'Admin' : 'Comprador'}
                   </p>
                 </div>
-                <Button 
-                  onClick={handleLogout} 
-                  variant="secondary" 
+                <Button
+                  onClick={handleLogout}
+                  variant="secondary"
                   className="text-sm"
                 >
                   Sair
@@ -145,26 +114,11 @@ export default function Navbar() {
             onClick={() => setIsMenuOpen(!isMenuOpen)}
             className="md:hidden p-2 rounded-md text-gray-700 hover:bg-gray-100"
           >
-            <svg
-              className="w-6 h-6"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               {isMenuOpen ? (
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
-                />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               ) : (
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 6h16M4 12h16M4 18h16"
-                />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
               )}
             </svg>
           </button>
@@ -174,39 +128,29 @@ export default function Navbar() {
         {isMenuOpen && (
           <div className="md:hidden py-4 border-t">
             <div className="flex flex-col space-y-3">
-              <Link
-                href="/events"
-                className="text-gray-700 hover:text-blue-600 px-2 py-2 rounded-md hover:bg-gray-50"
-                onClick={() => setIsMenuOpen(false)}
-              >
+              <Link href="/events" className="text-gray-700 hover:text-blue-600 px-2 py-2 rounded-md hover:bg-gray-50" onClick={() => setIsMenuOpen(false)}>
                 Eventos
               </Link>
 
               {user?.role === 'ORGANIZER' && (
                 <>
-                  <Link
-                    href="/dashboard"
-                    className="text-gray-700 hover:text-blue-600 px-2 py-2 rounded-md hover:bg-gray-50"
-                    onClick={() => setIsMenuOpen(false)}
-                  >
+                  <Link href="/dashboard" className="text-gray-700 hover:text-blue-600 px-2 py-2 rounded-md hover:bg-gray-50" onClick={() => setIsMenuOpen(false)}>
                     Meus Eventos
                   </Link>
-                  <Link
-                    href="/events/create"
-                    className="text-gray-700 hover:text-blue-600 px-2 py-2 rounded-md hover:bg-gray-50"
-                    onClick={() => setIsMenuOpen(false)}
-                  >
+                  <Link href="/events/create" className="text-gray-700 hover:text-blue-600 px-2 py-2 rounded-md hover:bg-gray-50" onClick={() => setIsMenuOpen(false)}>
                     Criar Evento
                   </Link>
                 </>
               )}
 
+              {user?.role === 'ADMIN' && (
+                <Link href="/admin" className="text-gray-700 hover:text-blue-600 px-2 py-2 rounded-md hover:bg-gray-50" onClick={() => setIsMenuOpen(false)}>
+                  Admin
+                </Link>
+              )}
+
               {user && (
-                <Link
-                  href="/orders"
-                  className="text-gray-700 hover:text-blue-600 px-2 py-2 rounded-md hover:bg-gray-50"
-                  onClick={() => setIsMenuOpen(false)}
-                >
+                <Link href="/orders" className="text-gray-700 hover:text-blue-600 px-2 py-2 rounded-md hover:bg-gray-50" onClick={() => setIsMenuOpen(false)}>
                   Meus Ingressos
                 </Link>
               )}
@@ -215,18 +159,11 @@ export default function Navbar() {
                 {user ? (
                   <div className="space-y-3">
                     <div className="px-2">
-                      <p className="text-sm font-medium text-gray-900">
-                        {user.name}
-                      </p>
-                      <p className="text-xs text-gray-500">
-                        {user.email}
-                      </p>
+                      <p className="text-sm font-medium text-gray-900">{user.name}</p>
+                      <p className="text-xs text-gray-500">{user.email}</p>
                     </div>
                     <Button
-                      onClick={() => {
-                        handleLogout();
-                        setIsMenuOpen(false);
-                      }}
+                      onClick={() => { handleLogout(); setIsMenuOpen(false); }}
                       variant="secondary"
                       className="w-full"
                     >
@@ -236,14 +173,10 @@ export default function Navbar() {
                 ) : (
                   <div className="space-y-2">
                     <Link href="/login" onClick={() => setIsMenuOpen(false)}>
-                      <Button variant="secondary" className="w-full">
-                        Entrar
-                      </Button>
+                      <Button variant="secondary" className="w-full">Entrar</Button>
                     </Link>
                     <Link href="/register" onClick={() => setIsMenuOpen(false)}>
-                      <Button variant="primary" className="w-full">
-                        Criar Conta
-                      </Button>
+                      <Button variant="primary" className="w-full">Criar Conta</Button>
                     </Link>
                   </div>
                 )}

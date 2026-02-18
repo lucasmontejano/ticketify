@@ -4,11 +4,15 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 	"github.com/ticketify/ticketify-api/internal/domain/user"
 	"github.com/ticketify/ticketify-api/internal/fraud"
+	"github.com/ticketify/ticketify-api/internal/middleware"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -17,14 +21,16 @@ type AuthHandler struct {
 	fraudScorer *fraud.AuthScorer
 	jwtSecret   string
 	bcryptCost  int
+	rdb         *redis.Client
 }
 
-func NewAuthHandler(repo user.Repository, scorer *fraud.AuthScorer, jwtSecret string, bcryptCost int) *AuthHandler {
+func NewAuthHandler(repo user.Repository, scorer *fraud.AuthScorer, jwtSecret string, bcryptCost int, rdb *redis.Client) *AuthHandler {
 	return &AuthHandler{
 		userRepo:    repo,
 		fraudScorer: scorer,
 		jwtSecret:   jwtSecret,
 		bcryptCost:  bcryptCost,
+		rdb:         rdb,
 	}
 }
 
@@ -32,7 +38,7 @@ type registerRequest struct {
 	Name     string `json:"name" binding:"required"`
 	Email    string `json:"email" binding:"required,email"`
 	CPF      string `json:"cpf" binding:"required,len=11"`
-	Password string `json:"password" binding:"required,min=6"`
+	Password string `json:"password" binding:"required,min=8"`
 }
 
 type loginRequest struct {
@@ -40,10 +46,43 @@ type loginRequest struct {
 	Password string `json:"password" binding:"required"`
 }
 
+func validatePasswordStrength(password string) bool {
+	if len(password) < 8 {
+		return false
+	}
+	var hasUpper, hasLower, hasDigit bool
+	for _, c := range password {
+		switch {
+		case unicode.IsUpper(c):
+			hasUpper = true
+		case unicode.IsLower(c):
+			hasLower = true
+		case unicode.IsDigit(c):
+			hasDigit = true
+		}
+	}
+	return hasUpper && hasLower && hasDigit
+}
+
+// Register godoc
+// @Summary      Registrar novo usuário
+// @Tags         Auth
+// @Accept       json
+// @Produce      json
+// @Param        body body object true "Dados do registro" example({"name":"João","email":"joao@email.com","cpf":"12345678909","password":"Senha123"})
+// @Success      201 {object} map[string]interface{}
+// @Failure      400 {object} map[string]interface{}
+// @Failure      429 {object} map[string]interface{}
+// @Router       /auth/register [post]
 func (h *AuthHandler) Register(c *gin.Context) {
 	var req registerRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Dados inválidos. Verifique nome, email, CPF e senha."})
+		return
+	}
+
+	if !validatePasswordStrength(req.Password) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Senha deve ter no mínimo 8 caracteres, incluindo maiúscula, minúscula e número."})
 		return
 	}
 
@@ -133,6 +172,15 @@ func (h *AuthHandler) Register(c *gin.Context) {
 	})
 }
 
+// Login godoc
+// @Summary      Autenticar usuário
+// @Tags         Auth
+// @Accept       json
+// @Produce      json
+// @Param        body body object true "Credenciais" example({"email":"joao@email.com","password":"Senha123"})
+// @Success      200 {object} map[string]interface{}
+// @Failure      401 {object} map[string]interface{}
+// @Router       /auth/login [post]
 func (h *AuthHandler) Login(c *gin.Context) {
 	var req loginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -165,7 +213,6 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 	if u == nil {
-		// Record failed attempt - user not found
 		failReason := "not_found"
 		h.userRepo.RecordLoginAttempt(c.Request.Context(), &user.LoginAttempt{
 			Email: req.Email, IP: ip, UserAgent: &ua, Success: false, FailReason: &failReason,
@@ -230,11 +277,85 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	})
 }
 
+// Logout godoc
+// @Summary      Encerrar sessão
+// @Tags         Auth
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {object} map[string]interface{}
+// @Router       /auth/logout [post]
+func (h *AuthHandler) Logout(c *gin.Context) {
+	jti, exists := c.Get("jti")
+	if !exists {
+		c.JSON(http.StatusOK, gin.H{"message": "Logout realizado."})
+		return
+	}
+
+	exp, _ := c.Get("token_exp")
+	expInt, ok := exp.(int64)
+	if !ok {
+		c.JSON(http.StatusOK, gin.H{"message": "Logout realizado."})
+		return
+	}
+
+	middleware.BlacklistToken(c.Request.Context(), h.rdb, jti.(string), expInt)
+
+	c.JSON(http.StatusOK, gin.H{"message": "Logout realizado."})
+}
+
+// Refresh godoc
+// @Summary      Renovar token JWT
+// @Tags         Auth
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {object} map[string]interface{}
+// @Router       /auth/refresh [post]
+func (h *AuthHandler) Refresh(c *gin.Context) {
+	userID, _ := c.Get("user_id")
+	userIDStr, ok := userID.(string)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Token inválido."})
+		return
+	}
+
+	u, err := h.userRepo.FindByID(c.Request.Context(), userIDStr)
+	if err != nil || u == nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Usuário não encontrado."})
+		return
+	}
+
+	if u.IsBlocked {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Conta bloqueada."})
+		return
+	}
+
+	// Blacklist old token
+	if jti, exists := c.Get("jti"); exists {
+		if exp, exists := c.Get("token_exp"); exists {
+			if expInt, ok := exp.(int64); ok {
+				middleware.BlacklistToken(c.Request.Context(), h.rdb, jti.(string), expInt)
+			}
+		}
+	}
+
+	token, err := h.generateToken(u)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao gerar token."})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"token": token,
+		"user":  u.ToResponse(),
+	})
+}
+
 func (h *AuthHandler) generateToken(u *user.User) (string, error) {
 	claims := jwt.MapClaims{
 		"sub":         u.ID,
 		"role":        u.Role,
 		"trust_score": u.TrustScore,
+		"jti":         uuid.New().String(),
 		"exp":         time.Now().Add(24 * time.Hour).Unix(),
 		"iat":         time.Now().Unix(),
 	}

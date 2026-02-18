@@ -1,13 +1,11 @@
-// src/components/forms/RegisterForm.tsx
 'use client';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
-import { isValidEmail, isValidPassword, isValidCPF } from '@/lib/utils';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
+import { isValidEmail, isValidCPF } from '@/lib/utils';
+import { api, APIError } from '@/lib/api-client';
 
 export default function RegisterForm() {
   const router = useRouter();
@@ -24,7 +22,7 @@ export default function RegisterForm() {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value
+      [e.target.name]: e.target.value,
     });
     if (errors[e.target.name]) {
       setErrors({ ...errors, [e.target.name]: '' });
@@ -46,8 +44,10 @@ export default function RegisterForm() {
       newErrors.cpf = 'CPF inválido';
     }
 
-    if (!isValidPassword(formData.password)) {
-      newErrors.password = 'Senha deve ter no mínimo 6 caracteres';
+    if (formData.password.length < 8) {
+      newErrors.password = 'Senha deve ter no mínimo 8 caracteres';
+    } else if (!/[A-Z]/.test(formData.password) || !/[a-z]/.test(formData.password) || !/[0-9]/.test(formData.password)) {
+      newErrors.password = 'Senha deve conter maiúscula, minúscula e número';
     }
 
     if (formData.password !== formData.confirmPassword) {
@@ -66,27 +66,20 @@ export default function RegisterForm() {
     setIsLoading(true);
 
     try {
-      const response = await fetch(`${API_URL}/v1/auth/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: formData.name,
-          email: formData.email,
-          cpf: formData.cpf.replace(/[^\d]/g, ''),
-          password: formData.password,
-        }),
+      await api.auth.register({
+        name: formData.name,
+        email: formData.email,
+        cpf: formData.cpf.replace(/[^\d]/g, ''),
+        password: formData.password,
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        setErrors({ general: data.error || 'Erro ao criar conta' });
-        return;
-      }
-
       router.push('/login?registered=true');
-    } catch (error) {
-      setErrors({ general: 'Erro ao conectar com servidor' });
+    } catch (err) {
+      if (err instanceof APIError) {
+        setErrors({ general: err.message });
+      } else {
+        setErrors({ general: 'Erro ao conectar com servidor' });
+      }
     } finally {
       setIsLoading(false);
     }
@@ -135,7 +128,7 @@ export default function RegisterForm() {
         value={formData.password}
         onChange={handleChange}
         error={errors.password}
-        placeholder="Mínimo 6 caracteres"
+        placeholder="Mínimo 8 caracteres, maiúscula, minúscula e número"
         required
       />
 

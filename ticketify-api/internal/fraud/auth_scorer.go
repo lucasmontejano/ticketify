@@ -137,6 +137,9 @@ func (s *AuthScorer) ScoreLogin(ctx context.Context, ip string) *RiskAssessment 
 }
 
 func (s *AuthScorer) RecordFraudLog(ctx context.Context, log *FraudLog) error {
+	if s.pool == nil {
+		return nil
+	}
 	query := `
 		INSERT INTO fraud_logs (order_id, user_id, risk_level, score, reason, details, blocked)
 		VALUES ($1, $2, $3::risk_level, $4, $5, $6, $7)`

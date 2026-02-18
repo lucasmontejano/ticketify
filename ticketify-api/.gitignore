@@ -1,0 +1,29 @@
+# Binários
+/tmp
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Arquivos de teste
+*.test
+*.out
+
+# Ambiente
+.env
+.env.local
+.env.production
+
+# Dependências vendor (não necessário com go modules)
+vendor/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

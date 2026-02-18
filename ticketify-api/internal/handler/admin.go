@@ -1,0 +1,248 @@
+package handler
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type AdminHandler struct {
+	pool *pgxpool.Pool
+}
+
+func NewAdminHandler(pool *pgxpool.Pool) *AdminHandler {
+	return &AdminHandler{pool: pool}
+}
+
+// ListUsers godoc
+// @Summary      Listar usuários (admin)
+// @Tags         Admin
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {object} map[string]interface{}
+// @Router       /admin/users [get]
+func (h *AdminHandler) ListUsers(c *gin.Context) {
+	query := `
+		SELECT id, name, email, role, trust_score, is_blocked, fraud_flags, created_at
+		FROM users ORDER BY created_at DESC LIMIT 100`
+
+	rows, err := h.pool.Query(c.Request.Context(), query)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao buscar usuários."})
+		return
+	}
+	defer rows.Close()
+
+	var users []gin.H
+	for rows.Next() {
+		var id, name, email, role string
+		var trustScore float64
+		var isBlocked bool
+		var fraudFlags int
+		var createdAt interface{}
+		if err := rows.Scan(&id, &name, &email, &role, &trustScore, &isBlocked, &fraudFlags, &createdAt); err != nil {
+			continue
+		}
+		users = append(users, gin.H{
+			"id": id, "name": name, "email": email, "role": role,
+			"trust_score": trustScore, "is_blocked": isBlocked,
+			"fraud_flags": fraudFlags, "created_at": createdAt,
+		})
+	}
+
+	c.JSON(http.StatusOK, gin.H{"users": users})
+}
+
+// GetUser godoc
+// @Summary      Detalhes de um usuário (admin)
+// @Tags         Admin
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "ID do usuário"
+// @Success      200 {object} map[string]interface{}
+// @Router       /admin/users/{id} [get]
+func (h *AdminHandler) GetUser(c *gin.Context) {
+	id := c.Param("id")
+
+	var name, email, role string
+	var trustScore float64
+	var isBlocked bool
+	var fraudFlags int
+	var createdAt, updatedAt interface{}
+
+	err := h.pool.QueryRow(c.Request.Context(),
+		`SELECT name, email, role, trust_score, is_blocked, fraud_flags, created_at, updated_at
+		 FROM users WHERE id = $1`, id,
+	).Scan(&name, &email, &role, &trustScore, &isBlocked, &fraudFlags, &createdAt, &updatedAt)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Usuário não encontrado."})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"user": gin.H{
+			"id": id, "name": name, "email": email, "role": role,
+			"trust_score": trustScore, "is_blocked": isBlocked,
+			"fraud_flags": fraudFlags, "created_at": createdAt, "updated_at": updatedAt,
+		},
+	})
+}
+
+// BlockUser godoc
+// @Summary      Bloquear usuário (admin)
+// @Tags         Admin
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "ID do usuário"
+// @Param        body body object true "Motivo" example({"reason":"Fraude detectada"})
+// @Success      200 {object} map[string]interface{}
+// @Router       /admin/users/{id}/block [post]
+func (h *AdminHandler) BlockUser(c *gin.Context) {
+	id := c.Param("id")
+	var req struct {
+		Reason string `json:"reason"`
+	}
+	c.ShouldBindJSON(&req)
+
+	_, err := h.pool.Exec(c.Request.Context(),
+		"UPDATE users SET is_blocked = true, block_reason = $2, updated_at = NOW() WHERE id = $1",
+		id, req.Reason,
+	)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao bloquear usuário."})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Usuário bloqueado."})
+}
+
+// UnblockUser godoc
+// @Summary      Desbloquear usuário (admin)
+// @Tags         Admin
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "ID do usuário"
+// @Success      200 {object} map[string]interface{}
+// @Router       /admin/users/{id}/unblock [post]
+func (h *AdminHandler) UnblockUser(c *gin.Context) {
+	id := c.Param("id")
+
+	_, err := h.pool.Exec(c.Request.Context(),
+		"UPDATE users SET is_blocked = false, block_reason = NULL, updated_at = NOW() WHERE id = $1", id,
+	)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao desbloquear usuário."})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Usuário desbloqueado."})
+}
+
+// GetFraudLogs godoc
+// @Summary      Logs de fraude (admin)
+// @Tags         Admin
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {object} map[string]interface{}
+// @Router       /admin/fraud-logs [get]
+func (h *AdminHandler) GetFraudLogs(c *gin.Context) {
+	rows, err := h.pool.Query(c.Request.Context(),
+		`SELECT id, order_id, user_id, risk_level, score, reason, blocked, created_at
+		 FROM fraud_logs ORDER BY created_at DESC LIMIT 100`,
+	)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao buscar logs de fraude."})
+		return
+	}
+	defer rows.Close()
+
+	var logs []gin.H
+	for rows.Next() {
+		var id string
+		var orderID, userID *string
+		var riskLevel, reason string
+		var score float64
+		var blocked bool
+		var createdAt interface{}
+		if err := rows.Scan(&id, &orderID, &userID, &riskLevel, &score, &reason, &blocked, &createdAt); err != nil {
+			continue
+		}
+		logs = append(logs, gin.H{
+			"id": id, "order_id": orderID, "user_id": userID,
+			"risk_level": riskLevel, "score": score, "reason": reason,
+			"blocked": blocked, "created_at": createdAt,
+		})
+	}
+
+	c.JSON(http.StatusOK, gin.H{"fraud_logs": logs})
+}
+
+// GetStats godoc
+// @Summary      Estatísticas da plataforma (admin)
+// @Tags         Admin
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {object} map[string]interface{}
+// @Router       /admin/stats [get]
+func (h *AdminHandler) GetStats(c *gin.Context) {
+	var totalUsers, totalEvents, totalOrders, totalTickets int
+	var totalRevenue float64
+
+	h.pool.QueryRow(c.Request.Context(), "SELECT COUNT(*) FROM users").Scan(&totalUsers)
+	h.pool.QueryRow(c.Request.Context(), "SELECT COUNT(*) FROM events WHERE is_active = true").Scan(&totalEvents)
+	h.pool.QueryRow(c.Request.Context(), "SELECT COUNT(*) FROM orders").Scan(&totalOrders)
+	h.pool.QueryRow(c.Request.Context(), "SELECT COUNT(*) FROM tickets").Scan(&totalTickets)
+	h.pool.QueryRow(c.Request.Context(), "SELECT COALESCE(SUM(amount), 0) FROM orders WHERE status = 'APPROVED'").Scan(&totalRevenue)
+
+	c.JSON(http.StatusOK, gin.H{
+		"stats": gin.H{
+			"total_users":   totalUsers,
+			"total_events":  totalEvents,
+			"total_orders":  totalOrders,
+			"total_tickets": totalTickets,
+			"total_revenue": totalRevenue,
+		},
+	})
+}
+
+// ListOrders godoc
+// @Summary      Listar pedidos (admin)
+// @Tags         Admin
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {object} map[string]interface{}
+// @Router       /admin/orders [get]
+func (h *AdminHandler) ListOrders(c *gin.Context) {
+	rows, err := h.pool.Query(c.Request.Context(),
+		`SELECT o.id, o.user_id, o.event_id, o.quantity, o.amount, o.status, o.fraud_score,
+		        o.is_high_risk, o.created_at
+		 FROM orders o ORDER BY o.created_at DESC LIMIT 100`,
+	)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao buscar pedidos."})
+		return
+	}
+	defer rows.Close()
+
+	var orders []gin.H
+	for rows.Next() {
+		var id, userID, eventID, status string
+		var quantity int
+		var amount, fraudScore float64
+		var isHighRisk bool
+		var createdAt interface{}
+		if err := rows.Scan(&id, &userID, &eventID, &quantity, &amount, &status, &fraudScore, &isHighRisk, &createdAt); err != nil {
+			continue
+		}
+		orders = append(orders, gin.H{
+			"id": id, "user_id": userID, "event_id": eventID,
+			"quantity": quantity, "amount": amount, "status": status,
+			"fraud_score": fraudScore, "is_high_risk": isHighRisk,
+			"created_at": createdAt,
+		})
+	}
+
+	c.JSON(http.StatusOK, gin.H{"orders": orders})
+}
