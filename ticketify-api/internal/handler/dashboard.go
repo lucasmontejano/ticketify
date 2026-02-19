@@ -50,10 +50,10 @@ func (h *DashboardHandler) GetEventStats(c *gin.Context) {
 		"SELECT COUNT(*) FROM tickets WHERE event_id = $1", eventID,
 	).Scan(&ticketsSold)
 	h.pool.QueryRow(c.Request.Context(),
-		"SELECT COUNT(*) FROM orders WHERE event_id = $1 AND status = 'APPROVED'", eventID,
+		"SELECT COUNT(*) FROM orders WHERE event_id = $1 AND status = 'CONFIRMED'", eventID,
 	).Scan(&totalOrders)
 	h.pool.QueryRow(c.Request.Context(),
-		"SELECT COALESCE(SUM(amount), 0) FROM orders WHERE event_id = $1 AND status = 'APPROVED'", eventID,
+		"SELECT COALESCE(SUM(amount), 0) FROM orders WHERE event_id = $1 AND status = 'CONFIRMED'", eventID,
 	).Scan(&revenue)
 
 	c.JSON(http.StatusOK, gin.H{
@@ -136,7 +136,7 @@ func (h *DashboardHandler) GetRevenue(c *gin.Context) {
 	h.pool.QueryRow(c.Request.Context(),
 		`SELECT COALESCE(SUM(o.amount), 0) FROM orders o
 		 JOIN events e ON o.event_id = e.id
-		 WHERE e.organizer_id = $1 AND o.status = 'APPROVED'`, organizerID,
+		 WHERE e.organizer_id = $1 AND o.status = 'CONFIRMED'`, organizerID,
 	).Scan(&totalRevenue)
 	h.pool.QueryRow(c.Request.Context(),
 		`SELECT COUNT(*) FROM tickets t

@@ -194,7 +194,7 @@ func (h *AdminHandler) GetStats(c *gin.Context) {
 	h.pool.QueryRow(c.Request.Context(), "SELECT COUNT(*) FROM events WHERE is_active = true").Scan(&totalEvents)
 	h.pool.QueryRow(c.Request.Context(), "SELECT COUNT(*) FROM orders").Scan(&totalOrders)
 	h.pool.QueryRow(c.Request.Context(), "SELECT COUNT(*) FROM tickets").Scan(&totalTickets)
-	h.pool.QueryRow(c.Request.Context(), "SELECT COALESCE(SUM(amount), 0) FROM orders WHERE status = 'APPROVED'").Scan(&totalRevenue)
+	h.pool.QueryRow(c.Request.Context(), "SELECT COALESCE(SUM(amount), 0) FROM orders WHERE status = 'CONFIRMED'").Scan(&totalRevenue)
 
 	c.JSON(http.StatusOK, gin.H{
 		"stats": gin.H{

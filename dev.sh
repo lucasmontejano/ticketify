@@ -13,6 +13,8 @@
 #   test     - Run all tests (backend + frontend)
 #   build    - Build both backend and frontend
 #   status   - Show running services
+#   pay      - Simulate payment for an order: ./dev.sh pay <order_id> [status]
+#              status: approved/confirmed (default), rejected, pending, refunded, charged_back
 
 set -e
 
@@ -80,13 +82,12 @@ cmd_start() {
 
 cmd_stop() {
   warn "Stopping services..."
-  # Kill air/go processes on port 8080
-  lsof -ti:8080 2>/dev/null | xargs kill -9 2>/dev/null || true
-  # Kill next.js on port 3000
-  lsof -ti:3000 2>/dev/null | xargs kill -9 2>/dev/null || true
-  # Windows fallback
-  netstat -ano 2>/dev/null | grep ":8080.*LISTENING" | awk '{print $5}' | xargs -I{} taskkill //PID {} //F 2>/dev/null || true
-  netstat -ano 2>/dev/null | grep ":3000.*LISTENING" | awk '{print $5}' | xargs -I{} taskkill //PID {} //F 2>/dev/null || true
+  for PORT in 8080 3000; do
+    PID=$(netstat -ano 2>/dev/null | grep ":${PORT}.*LISTENING" | awk '{print $5}' | head -1)
+    if [ -n "$PID" ] && [ "$PID" != "0" ]; then
+      MSYS_NO_PATHCONV=1 taskkill /PID "$PID" /F 2>/dev/null && info "Killed process $PID on port $PORT" || true
+    fi
+  done
   info "Services stopped."
 }
 
@@ -110,6 +111,37 @@ cmd_build() {
   info "Building frontend..."
   cd "$PROJECT_DIR" && npm run build
   info "Build complete."
+}
+
+cmd_pay() {
+  local ORDER_ID="$1"
+  local STATUS="${2:-approved}"
+
+  # Accept "confirmed" as synonym for "approved" (MercadoPago webhook uses "approved")
+  if [ "$STATUS" = "confirmed" ]; then
+    STATUS="approved"
+  fi
+
+  if [ -z "$ORDER_ID" ]; then
+    error "Usage: ./dev.sh pay <order_id> [status]"
+    echo "  Statuses: approved/confirmed (default), rejected, pending, refunded, charged_back"
+    exit 1
+  fi
+
+  info "Simulating '$STATUS' payment for order $ORDER_ID..."
+  RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
+    "http://localhost:8080/v1/payments/webhook?external_reference=${ORDER_ID}&status=${STATUS}" \
+    -H "Content-Type: application/json" \
+    -d "{\"action\":\"payment.created\",\"data\":{\"id\":\"${ORDER_ID}\"}}")
+
+  HTTP_CODE=$(echo "$RESPONSE" | tail -1)
+  BODY=$(echo "$RESPONSE" | head -1)
+
+  if [ "$HTTP_CODE" = "200" ]; then
+    info "Payment simulated successfully! Order $ORDER_ID -> $STATUS"
+  else
+    error "Failed (HTTP $HTTP_CODE): $BODY"
+  fi
 }
 
 cmd_status() {
@@ -140,9 +172,10 @@ case "$COMMAND" in
   test)     cmd_test ;;
   build)    cmd_build ;;
   status)   cmd_status ;;
+  pay)      cmd_pay "$2" "$3" ;;
   *)
     error "Unknown command: $COMMAND"
-    echo "Usage: ./dev.sh [start|stop|restart|db|migrate|backend|frontend|test|build|status]"
+    echo "Usage: ./dev.sh [start|stop|restart|db|migrate|backend|frontend|test|build|status|pay]"
     exit 1
     ;;
 esac

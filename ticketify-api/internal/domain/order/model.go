@@ -5,7 +5,7 @@ import "time"
 const (
 	StatusPending    = "PENDING"
 	StatusProcessing = "PROCESSING"
-	StatusApproved   = "APPROVED"
+	StatusConfirmed  = "CONFIRMED"
 	StatusRejected   = "REJECTED"
 	StatusCancelled  = "CANCELLED"
 	StatusRefunded   = "REFUNDED"

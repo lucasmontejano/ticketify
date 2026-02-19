@@ -88,7 +88,7 @@ func (s *PaymentService) ProcessWebhook(ctx context.Context, action string, exte
 
 	switch paymentStatus {
 	case "approved":
-		if err := s.orderRepo.UpdateStatus(ctx, o.ID, order.StatusApproved); err != nil {
+		if err := s.orderRepo.UpdateStatus(ctx, o.ID, order.StatusConfirmed); err != nil {
 			return err
 		}
 		// Generate tickets

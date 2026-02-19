@@ -30,12 +30,17 @@ func (r *TicketRepository) Create(ctx context.Context, t *ticket.Ticket) error {
 
 func (r *TicketRepository) FindByID(ctx context.Context, id string) (*ticket.Ticket, error) {
 	query := `
-		SELECT id, order_id, event_id, user_id, code, is_used, used_at, created_at
-		FROM tickets WHERE id = $1`
+		SELECT t.id, t.order_id, t.event_id, t.user_id, t.code, t.is_used, t.used_at, t.created_at,
+		       e.name, e.event_date, e.venue
+		FROM tickets t
+		JOIN events e ON t.event_id = e.id
+		WHERE t.id = $1`
 
 	t := &ticket.Ticket{}
+	ev := &ticket.TicketEvent{}
 	err := r.pool.QueryRow(ctx, query, id).Scan(
 		&t.ID, &t.OrderID, &t.EventID, &t.UserID, &t.Code, &t.IsUsed, &t.UsedAt, &t.CreatedAt,
+		&ev.Name, &ev.EventDate, &ev.Venue,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -43,14 +48,18 @@ func (r *TicketRepository) FindByID(ctx context.Context, id string) (*ticket.Tic
 	if err != nil {
 		return nil, err
 	}
+	t.Event = ev
 	return t, nil
 }
 
 func (r *TicketRepository) ListByUser(ctx context.Context, userID string) ([]*ticket.Ticket, error) {
 	query := `
-		SELECT id, order_id, event_id, user_id, code, is_used, used_at, created_at
-		FROM tickets WHERE user_id = $1
-		ORDER BY created_at DESC`
+		SELECT t.id, t.order_id, t.event_id, t.user_id, t.code, t.is_used, t.used_at, t.created_at,
+		       e.name, e.event_date, e.venue
+		FROM tickets t
+		JOIN events e ON t.event_id = e.id
+		WHERE t.user_id = $1
+		ORDER BY t.created_at DESC`
 
 	rows, err := r.pool.Query(ctx, query, userID)
 	if err != nil {
@@ -61,11 +70,14 @@ func (r *TicketRepository) ListByUser(ctx context.Context, userID string) ([]*ti
 	var tickets []*ticket.Ticket
 	for rows.Next() {
 		t := &ticket.Ticket{}
+		ev := &ticket.TicketEvent{}
 		if err := rows.Scan(
 			&t.ID, &t.OrderID, &t.EventID, &t.UserID, &t.Code, &t.IsUsed, &t.UsedAt, &t.CreatedAt,
+			&ev.Name, &ev.EventDate, &ev.Venue,
 		); err != nil {
 			return nil, err
 		}
+		t.Event = ev
 		tickets = append(tickets, t)
 	}
 	return tickets, nil
@@ -73,9 +85,12 @@ func (r *TicketRepository) ListByUser(ctx context.Context, userID string) ([]*ti
 
 func (r *TicketRepository) ListByOrder(ctx context.Context, orderID string) ([]*ticket.Ticket, error) {
 	query := `
-		SELECT id, order_id, event_id, user_id, code, is_used, used_at, created_at
-		FROM tickets WHERE order_id = $1
-		ORDER BY created_at ASC`
+		SELECT t.id, t.order_id, t.event_id, t.user_id, t.code, t.is_used, t.used_at, t.created_at,
+		       e.name, e.event_date, e.venue
+		FROM tickets t
+		JOIN events e ON t.event_id = e.id
+		WHERE t.order_id = $1
+		ORDER BY t.created_at ASC`
 
 	rows, err := r.pool.Query(ctx, query, orderID)
 	if err != nil {
@@ -86,11 +101,14 @@ func (r *TicketRepository) ListByOrder(ctx context.Context, orderID string) ([]*
 	var tickets []*ticket.Ticket
 	for rows.Next() {
 		t := &ticket.Ticket{}
+		ev := &ticket.TicketEvent{}
 		if err := rows.Scan(
 			&t.ID, &t.OrderID, &t.EventID, &t.UserID, &t.Code, &t.IsUsed, &t.UsedAt, &t.CreatedAt,
+			&ev.Name, &ev.EventDate, &ev.Venue,
 		); err != nil {
 			return nil, err
 		}
+		t.Event = ev
 		tickets = append(tickets, t)
 	}
 	return tickets, nil
