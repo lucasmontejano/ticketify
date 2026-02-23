@@ -13,8 +13,8 @@ function PendingContent() {
   return (
     <Card className="text-center">
       <div className="text-6xl mb-4">⏳</div>
-      <h1 className="text-2xl font-bold text-gray-900 mb-2">Pagamento Pendente</h1>
-      <p className="text-gray-600 mb-6">
+      <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Pagamento Pendente</h1>
+      <p className="text-gray-600 dark:text-gray-400 mb-6">
         Seu pagamento está sendo processado. Para Pix ou boleto, siga as instruções
         enviadas por email. Você receberá uma confirmação quando o pagamento for aprovado.
       </p>
@@ -34,9 +34,9 @@ function PendingContent() {
 
 export default function PaymentPendingPage() {
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center">
       <div className="max-w-md w-full px-4">
-        <Suspense fallback={<div className="text-center text-gray-500">Carregando...</div>}>
+        <Suspense fallback={<div className="text-center text-gray-500 dark:text-gray-400">Carregando...</div>}>
           <PendingContent />
         </Suspense>
       </div>

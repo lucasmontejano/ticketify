@@ -83,6 +83,20 @@ func (s *EmailService) SendTicketEmail(to, eventName, ticketCode string) {
 	s.Send(to, subject, body)
 }
 
+func (s *EmailService) SendWaitlistNotification(to, eventID string) {
+	subject := "Vaga disponível na Lista de Espera - Ticketify"
+	body := fmt.Sprintf(`
+		<h2>Boa notícia!</h2>
+		<p>Uma vaga se abriu para o evento que você está na lista de espera.</p>
+		<p>Acesse a plataforma Ticketify para garantir seu ingresso.</p>
+		<p><em>Esta oferta é válida por 24 horas.</em></p>
+		<hr>
+		<p style="color: #666; font-size: 12px;">Ticketify - Sua plataforma de ingressos</p>
+	`)
+	_ = eventID // Used for link in production
+	s.Send(to, subject, body)
+}
+
 func (s *EmailService) SendAlertNotification(to, title, message, severity string) {
 	subject := fmt.Sprintf("[%s] %s - Ticketify Admin", severity, title)
 	body := fmt.Sprintf(`

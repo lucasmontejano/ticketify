@@ -8,4 +8,5 @@ type Repository interface {
 	ListByUser(ctx context.Context, userID string) ([]*Ticket, error)
 	ListByOrder(ctx context.Context, orderID string) ([]*Ticket, error)
 	MarkUsed(ctx context.Context, id string) error
+	DeleteByOrderID(ctx context.Context, orderID string) (int, error)
 }

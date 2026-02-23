@@ -36,6 +36,7 @@ func (r *UserRepository) FindByEmail(ctx context.Context, email string) (*user.U
 		       email_verified, phone_number, phone_verified,
 		       trust_score, fraud_flags, is_blocked, block_reason,
 		       failed_login_attempts, locked_until,
+		       totp_secret, totp_enabled, totp_backup_codes,
 		       registration_ip, registration_user_agent,
 		       last_login_ip, last_login_at,
 		       created_at, updated_at
@@ -47,6 +48,7 @@ func (r *UserRepository) FindByEmail(ctx context.Context, email string) (*user.U
 		&u.EmailVerified, &u.PhoneNumber, &u.PhoneVerified,
 		&u.TrustScore, &u.FraudFlags, &u.IsBlocked, &u.BlockReason,
 		&u.FailedLoginAttempts, &u.LockedUntil,
+		&u.TOTPSecret, &u.TOTPEnabled, &u.TOTPBackupCodes,
 		&u.RegistrationIP, &u.RegistrationUA,
 		&u.LastLoginIP, &u.LastLoginAt,
 		&u.CreatedAt, &u.UpdatedAt,
@@ -66,6 +68,7 @@ func (r *UserRepository) FindByID(ctx context.Context, id string) (*user.User, e
 		       email_verified, phone_number, phone_verified,
 		       trust_score, fraud_flags, is_blocked, block_reason,
 		       failed_login_attempts, locked_until,
+		       totp_secret, totp_enabled, totp_backup_codes,
 		       registration_ip, registration_user_agent,
 		       last_login_ip, last_login_at,
 		       created_at, updated_at
@@ -77,6 +80,39 @@ func (r *UserRepository) FindByID(ctx context.Context, id string) (*user.User, e
 		&u.EmailVerified, &u.PhoneNumber, &u.PhoneVerified,
 		&u.TrustScore, &u.FraudFlags, &u.IsBlocked, &u.BlockReason,
 		&u.FailedLoginAttempts, &u.LockedUntil,
+		&u.TOTPSecret, &u.TOTPEnabled, &u.TOTPBackupCodes,
+		&u.RegistrationIP, &u.RegistrationUA,
+		&u.LastLoginIP, &u.LastLoginAt,
+		&u.CreatedAt, &u.UpdatedAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return u, nil
+}
+
+func (r *UserRepository) FindByCPF(ctx context.Context, cpf string) (*user.User, error) {
+	query := `
+		SELECT id, name, email, password_hash, cpf, role,
+		       email_verified, phone_number, phone_verified,
+		       trust_score, fraud_flags, is_blocked, block_reason,
+		       failed_login_attempts, locked_until,
+		       totp_secret, totp_enabled, totp_backup_codes,
+		       registration_ip, registration_user_agent,
+		       last_login_ip, last_login_at,
+		       created_at, updated_at
+		FROM users WHERE cpf = $1`
+
+	u := &user.User{}
+	err := r.pool.QueryRow(ctx, query, cpf).Scan(
+		&u.ID, &u.Name, &u.Email, &u.PasswordHash, &u.CPF, &u.Role,
+		&u.EmailVerified, &u.PhoneNumber, &u.PhoneVerified,
+		&u.TrustScore, &u.FraudFlags, &u.IsBlocked, &u.BlockReason,
+		&u.FailedLoginAttempts, &u.LockedUntil,
+		&u.TOTPSecret, &u.TOTPEnabled, &u.TOTPBackupCodes,
 		&u.RegistrationIP, &u.RegistrationUA,
 		&u.LastLoginIP, &u.LastLoginAt,
 		&u.CreatedAt, &u.UpdatedAt,
@@ -146,5 +182,23 @@ func (r *UserRepository) CountRecentFailedLoginsByIP(ctx context.Context, ip str
 func (r *UserRepository) UpdateTrustScore(ctx context.Context, userID string, score float64) error {
 	query := `UPDATE users SET trust_score = $2, updated_at = NOW() WHERE id = $1`
 	_, err := r.pool.Exec(ctx, query, userID, score)
+	return err
+}
+
+func (r *UserRepository) SetTOTPSecret(ctx context.Context, userID string, secret string, backupCodes []string) error {
+	query := `UPDATE users SET totp_secret = $2, totp_backup_codes = $3, updated_at = NOW() WHERE id = $1`
+	_, err := r.pool.Exec(ctx, query, userID, secret, backupCodes)
+	return err
+}
+
+func (r *UserRepository) EnableTOTP(ctx context.Context, userID string) error {
+	query := `UPDATE users SET totp_enabled = true, updated_at = NOW() WHERE id = $1`
+	_, err := r.pool.Exec(ctx, query, userID)
+	return err
+}
+
+func (r *UserRepository) DisableTOTP(ctx context.Context, userID string) error {
+	query := `UPDATE users SET totp_enabled = false, totp_secret = NULL, totp_backup_codes = NULL, updated_at = NOW() WHERE id = $1`
+	_, err := r.pool.Exec(ctx, query, userID)
 	return err
 }

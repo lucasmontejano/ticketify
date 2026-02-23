@@ -62,6 +62,38 @@ async function apiRequest<T>(
   return response.json();
 }
 
+async function apiFetchBlob(
+  endpoint: string,
+): Promise<Blob> {
+  const headers: Record<string, string> = {};
+
+  const token = getToken();
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  if (typeof window !== 'undefined') {
+    const fp = sessionStorage.getItem('device_fp');
+    if (fp) {
+      headers['X-Device-Fingerprint'] = fp;
+    }
+  }
+
+  const response = await fetch(`${API_URL}${endpoint}`, { headers });
+
+  if (response.status === 401) {
+    handleUnauthorized();
+    throw new APIError(401, { error: 'Sessão expirada' });
+  }
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new APIError(response.status, error);
+  }
+
+  return response.blob();
+}
+
 // Auth types
 interface AuthResponse {
   token: string;
@@ -92,6 +124,21 @@ interface LoginData {
   password: string;
 }
 
+// Ticket Type
+export interface TicketType {
+  id: string;
+  event_id: string;
+  name: string;
+  description: string;
+  price: number;
+  total_quantity: number;
+  available_quantity: number;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
 // Event types
 export interface Event {
   id: string;
@@ -109,6 +156,7 @@ export interface Event {
   is_active: boolean;
   organizer_id: string;
   created_at: string;
+  ticket_types?: TicketType[];
 }
 
 export interface EventListResponse {
@@ -116,6 +164,14 @@ export interface EventListResponse {
   total: number;
   page: number;
   per_page: number;
+}
+
+interface TicketTypeInput {
+  name: string;
+  description: string;
+  price: number;
+  total_quantity: number;
+  sort_order: number;
 }
 
 interface CreateEventData {
@@ -126,9 +182,10 @@ interface CreateEventData {
   state: string;
   category: string;
   event_date: string;
-  total_tickets: number;
-  price: number;
+  total_tickets?: number;
+  price?: number;
   image_url?: string;
+  ticket_types?: TicketTypeInput[];
 }
 
 // Order types
@@ -136,6 +193,8 @@ export interface Order {
   id: string;
   event_id: string;
   user_id: string;
+  ticket_type_id: string;
+  ticket_type_name?: string;
   quantity: number;
   amount: number;
   status: string;
@@ -148,11 +207,21 @@ export interface Ticket {
   order_id: string;
   event_id: string;
   user_id: string;
+  ticket_type_id: string;
+  ticket_type_name?: string;
   code: string;
   is_used: boolean;
+  is_transferred: boolean;
+  original_user_id?: string;
   used_at?: string;
   created_at: string;
-  event?: Event;
+  event?: {
+    name: string;
+    event_date: string;
+    venue: string;
+    city?: string;
+    state?: string;
+  };
 }
 
 export interface Attendee {
@@ -208,6 +277,18 @@ export interface Alert {
   created_at: string;
 }
 
+export interface AuditLog {
+  id: string;
+  admin_user_id: string;
+  admin_name: string;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  details: Record<string, unknown>;
+  ip_address: string | null;
+  created_at: string;
+}
+
 export interface AdminOrder {
   id: string;
   user_id: string;
@@ -220,8 +301,20 @@ export interface AdminOrder {
   created_at: string;
 }
 
+export interface HealthComponent {
+  status: 'up' | 'down';
+  error?: string;
+}
+
+export interface HealthResponse {
+  status: 'ok' | 'degraded';
+  service: string;
+  components: Record<string, HealthComponent>;
+  timestamp: string;
+}
+
 export const api = {
-  health: () => apiRequest<{ status: string }>('/health', { skipAuth: true }),
+  health: () => apiRequest<HealthResponse>('/health', { skipAuth: true }),
 
   auth: {
     register: (data: RegisterData) =>
@@ -231,7 +324,7 @@ export const api = {
         skipAuth: true,
       }),
     login: (data: LoginData) =>
-      apiRequest<AuthResponse>('/v1/auth/login', {
+      apiRequest<AuthResponse & { requires_2fa?: boolean; partial_token?: string }>('/v1/auth/login', {
         method: 'POST',
         body: JSON.stringify(data),
         skipAuth: true,
@@ -243,6 +336,26 @@ export const api = {
     refresh: () =>
       apiRequest<AuthResponse>('/v1/auth/refresh', {
         method: 'POST',
+      }),
+    setup2FA: () =>
+      apiRequest<{ secret: string; url: string; backup_codes: string[] }>('/v1/auth/2fa/setup', {
+        method: 'POST',
+      }),
+    verify2FA: (code: string) =>
+      apiRequest<{ message: string }>('/v1/auth/2fa/verify', {
+        method: 'POST',
+        body: JSON.stringify({ code }),
+      }),
+    disable2FA: (password: string) =>
+      apiRequest<{ message: string }>('/v1/auth/2fa/disable', {
+        method: 'POST',
+        body: JSON.stringify({ password }),
+      }),
+    validate2FA: (partialToken: string, code: string) =>
+      apiRequest<AuthResponse>('/v1/auth/2fa/validate', {
+        method: 'POST',
+        body: JSON.stringify({ partial_token: partialToken, code }),
+        skipAuth: true,
       }),
   },
 
@@ -276,8 +389,27 @@ export const api = {
       apiRequest<EventListResponse>('/v1/dashboard/events'),
   },
 
+  ticketTypes: {
+    listByEvent: (eventId: string) =>
+      apiRequest<{ ticket_types: TicketType[] }>(`/v1/events/${eventId}/ticket-types`, { skipAuth: true }),
+    create: (eventId: string, data: TicketTypeInput) =>
+      apiRequest<{ ticket_type: TicketType }>(`/v1/events/${eventId}/ticket-types`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    update: (eventId: string, typeId: string, data: Partial<TicketTypeInput & { is_active: boolean }>) =>
+      apiRequest<{ ticket_type: TicketType }>(`/v1/events/${eventId}/ticket-types/${typeId}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      }),
+    delete: (eventId: string, typeId: string) =>
+      apiRequest<{ message: string }>(`/v1/events/${eventId}/ticket-types/${typeId}`, {
+        method: 'DELETE',
+      }),
+  },
+
   orders: {
-    create: (data: { event_id: string; quantity: number }) =>
+    create: (data: { event_id: string; ticket_type_id: string; quantity: number }) =>
       apiRequest<{ order: Order }>('/v1/orders', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -286,6 +418,8 @@ export const api = {
       apiRequest<{ orders: Order[] }>('/v1/orders/me'),
     getById: (id: string) =>
       apiRequest<{ order: Order }>(`/v1/orders/${id}`),
+    getStatus: (id: string) =>
+      apiRequest<{ status: string }>(`/v1/orders/${id}/status`),
     cancel: (id: string) =>
       apiRequest<{ order: Order }>(`/v1/orders/${id}/cancel`, {
         method: 'POST',
@@ -301,6 +435,12 @@ export const api = {
       apiRequest<{ valid: boolean; ticket: Ticket }>(`/v1/tickets/${id}/validate`, {
         method: 'POST',
       }),
+    transfer: (id: string, cpf: string) =>
+      apiRequest<{ transfer: unknown; message: string }>(`/v1/tickets/${id}/transfer`, {
+        method: 'POST',
+        body: JSON.stringify({ cpf }),
+      }),
+    downloadPDF: (id: string) => apiFetchBlob(`/v1/tickets/${id}/pdf`),
   },
 
   payments: {
@@ -308,6 +448,43 @@ export const api = {
       apiRequest<{ init_point: string }>(`/v1/payments/preference/${orderId}`, {
         method: 'POST',
       }),
+    checkStatus: (orderId: string) =>
+      apiRequest<{ status: string }>(`/v1/payments/check/${orderId}`),
+  },
+
+  waitlist: {
+    join: (eventId: string) =>
+      apiRequest<{ message: string; position: number }>(`/v1/events/${eventId}/waitlist`, {
+        method: 'POST',
+      }),
+    leave: (eventId: string) =>
+      apiRequest<{ message: string }>(`/v1/events/${eventId}/waitlist`, {
+        method: 'DELETE',
+      }),
+    getPosition: (eventId: string) =>
+      apiRequest<{ position: number }>(`/v1/events/${eventId}/waitlist/position`),
+    getCount: (eventId: string) =>
+      apiRequest<{ count: number }>(`/v1/events/${eventId}/waitlist/count`, { skipAuth: true }),
+  },
+
+  uploads: {
+    image: async (file: File): Promise<{ url: string }> => {
+      const formData = new FormData();
+      formData.append('file', file);
+      const headers: Record<string, string> = {};
+      const token = getToken();
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const response = await fetch(`${API_URL}/v1/uploads/image`, {
+        method: 'POST',
+        headers,
+        body: formData,
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new APIError(response.status, error);
+      }
+      return response.json();
+    },
   },
 
   dashboard: {
@@ -350,5 +527,12 @@ export const api = {
       apiRequest<{ message: string }>(`/v1/admin/alerts/${id}/acknowledge`, { method: 'POST' }),
     getAlertCount: () =>
       apiRequest<{ count: number }>('/v1/admin/alerts/count'),
+    getAuditLogs: (params?: { entity_type?: string; action?: string }) => {
+      const searchParams = new URLSearchParams();
+      if (params?.entity_type) searchParams.set('entity_type', params.entity_type);
+      if (params?.action) searchParams.set('action', params.action);
+      const qs = searchParams.toString();
+      return apiRequest<{ audit_logs: AuditLog[] }>(`/v1/admin/audit-logs${qs ? `?${qs}` : ''}`);
+    },
   },
 };

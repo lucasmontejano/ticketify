@@ -7,14 +7,16 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/ticketify/ticketify-api/internal/domain/event"
+	"github.com/ticketify/ticketify-api/internal/domain/tickettype"
 )
 
 type EventHandler struct {
-	eventRepo event.Repository
+	eventRepo      event.Repository
+	ticketTypeRepo tickettype.Repository
 }
 
-func NewEventHandler(repo event.Repository) *EventHandler {
-	return &EventHandler{eventRepo: repo}
+func NewEventHandler(repo event.Repository, ttRepo tickettype.Repository) *EventHandler {
+	return &EventHandler{eventRepo: repo, ticketTypeRepo: ttRepo}
 }
 
 // ListEvents godoc
@@ -105,6 +107,27 @@ func (h *EventHandler) CreateEvent(c *gin.Context) {
 
 	organizerID, _ := c.Get("user_id")
 
+	// Compute totals from ticket types if provided
+	totalTickets := req.TotalTickets
+	price := req.Price
+	if len(req.TicketTypes) > 0 {
+		totalTickets = 0
+		price = 0
+		first := true
+		for _, tt := range req.TicketTypes {
+			totalTickets += tt.TotalQuantity
+			if first || tt.Price < price {
+				price = tt.Price
+				first = false
+			}
+		}
+	}
+
+	if totalTickets < 1 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "O evento deve ter pelo menos 1 ingresso."})
+		return
+	}
+
 	e := &event.Event{
 		Name:             req.Name,
 		Description:      req.Description,
@@ -113,9 +136,9 @@ func (h *EventHandler) CreateEvent(c *gin.Context) {
 		State:            req.State,
 		Category:         req.Category,
 		EventDate:        eventDate,
-		TotalTickets:     req.TotalTickets,
-		AvailableTickets: req.TotalTickets,
-		Price:            req.Price,
+		TotalTickets:     totalTickets,
+		AvailableTickets: totalTickets,
+		Price:            price,
 		ImageURL:         req.ImageURL,
 		OrganizerID:      organizerID.(string),
 	}
@@ -123,6 +146,44 @@ func (h *EventHandler) CreateEvent(c *gin.Context) {
 	if err := h.eventRepo.Create(c.Request.Context(), e); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao criar evento."})
 		return
+	}
+
+	// Create ticket types
+	if len(req.TicketTypes) > 0 {
+		for _, ttReq := range req.TicketTypes {
+			tt := &tickettype.TicketType{
+				EventID:           e.ID,
+				Name:              ttReq.Name,
+				Description:       ttReq.Description,
+				Price:             ttReq.Price,
+				TotalQuantity:     ttReq.TotalQuantity,
+				AvailableQuantity: ttReq.TotalQuantity,
+				IsActive:          true,
+				SortOrder:         ttReq.SortOrder,
+			}
+			if err := h.ticketTypeRepo.Create(c.Request.Context(), tt); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao criar tipo de ingresso."})
+				return
+			}
+			e.TicketTypes = append(e.TicketTypes, tt)
+		}
+	} else {
+		// Create a default ticket type if none provided (backward compatibility)
+		tt := &tickettype.TicketType{
+			EventID:           e.ID,
+			Name:              "Ingresso",
+			Description:       "Ingresso padrão",
+			Price:             price,
+			TotalQuantity:     totalTickets,
+			AvailableQuantity: totalTickets,
+			IsActive:          true,
+			SortOrder:         0,
+		}
+		if err := h.ticketTypeRepo.Create(c.Request.Context(), tt); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao criar tipo de ingresso."})
+			return
+		}
+		e.TicketTypes = append(e.TicketTypes, tt)
 	}
 
 	c.JSON(http.StatusCreated, gin.H{"event": e})
@@ -270,4 +331,179 @@ func (h *EventHandler) ListMyEvents(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"events": events})
+}
+
+// Ticket Type CRUD
+
+// ListTicketTypes godoc
+// @Summary      Listar tipos de ingresso de um evento
+// @Tags         TicketTypes
+// @Produce      json
+// @Param        id path string true "ID do evento"
+// @Success      200 {object} map[string]interface{}
+// @Router       /events/{id}/ticket-types [get]
+func (h *EventHandler) ListTicketTypes(c *gin.Context) {
+	eventID := c.Param("id")
+
+	types, err := h.ticketTypeRepo.ListByEvent(c.Request.Context(), eventID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao buscar tipos de ingresso."})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"ticket_types": types})
+}
+
+// CreateTicketType godoc
+// @Summary      Criar tipo de ingresso para evento
+// @Tags         TicketTypes
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "ID do evento"
+// @Success      201 {object} map[string]interface{}
+// @Router       /events/{id}/ticket-types [post]
+func (h *EventHandler) CreateTicketType(c *gin.Context) {
+	eventID := c.Param("id")
+
+	// Verify event exists and check ownership
+	ev, err := h.eventRepo.FindByID(c.Request.Context(), eventID)
+	if err != nil || ev == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Evento não encontrado."})
+		return
+	}
+
+	organizerID, _ := c.Get("user_id")
+	if ev.OrganizerID != organizerID.(string) {
+		role, _ := c.Get("role")
+		if role != "ADMIN" {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Acesso negado."})
+			return
+		}
+	}
+
+	var req tickettype.CreateTicketTypeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Dados inválidos."})
+		return
+	}
+
+	tt := &tickettype.TicketType{
+		EventID:           eventID,
+		Name:              req.Name,
+		Description:       req.Description,
+		Price:             req.Price,
+		TotalQuantity:     req.TotalQuantity,
+		AvailableQuantity: req.TotalQuantity,
+		IsActive:          true,
+		SortOrder:         req.SortOrder,
+	}
+
+	if err := h.ticketTypeRepo.Create(c.Request.Context(), tt); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao criar tipo de ingresso."})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"ticket_type": tt})
+}
+
+// UpdateTicketType godoc
+// @Summary      Atualizar tipo de ingresso
+// @Tags         TicketTypes
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "ID do evento"
+// @Param        typeId path string true "ID do tipo"
+// @Success      200 {object} map[string]interface{}
+// @Router       /events/{id}/ticket-types/{typeId} [put]
+func (h *EventHandler) UpdateTicketType(c *gin.Context) {
+	eventID := c.Param("id")
+	typeID := c.Param("typeId")
+
+	ev, err := h.eventRepo.FindByID(c.Request.Context(), eventID)
+	if err != nil || ev == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Evento não encontrado."})
+		return
+	}
+
+	organizerID, _ := c.Get("user_id")
+	if ev.OrganizerID != organizerID.(string) {
+		role, _ := c.Get("role")
+		if role != "ADMIN" {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Acesso negado."})
+			return
+		}
+	}
+
+	tt, err := h.ticketTypeRepo.FindByID(c.Request.Context(), typeID)
+	if err != nil || tt == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Tipo de ingresso não encontrado."})
+		return
+	}
+
+	var req tickettype.UpdateTicketTypeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Dados inválidos."})
+		return
+	}
+
+	if req.Name != nil {
+		tt.Name = *req.Name
+	}
+	if req.Description != nil {
+		tt.Description = *req.Description
+	}
+	if req.Price != nil {
+		tt.Price = *req.Price
+	}
+	if req.IsActive != nil {
+		tt.IsActive = *req.IsActive
+	}
+	if req.SortOrder != nil {
+		tt.SortOrder = *req.SortOrder
+	}
+
+	if err := h.ticketTypeRepo.Update(c.Request.Context(), tt); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao atualizar tipo de ingresso."})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"ticket_type": tt})
+}
+
+// DeleteTicketType godoc
+// @Summary      Desativar tipo de ingresso
+// @Tags         TicketTypes
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "ID do evento"
+// @Param        typeId path string true "ID do tipo"
+// @Success      200 {object} map[string]interface{}
+// @Router       /events/{id}/ticket-types/{typeId} [delete]
+func (h *EventHandler) DeleteTicketType(c *gin.Context) {
+	eventID := c.Param("id")
+	typeID := c.Param("typeId")
+
+	ev, err := h.eventRepo.FindByID(c.Request.Context(), eventID)
+	if err != nil || ev == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Evento não encontrado."})
+		return
+	}
+
+	organizerID, _ := c.Get("user_id")
+	if ev.OrganizerID != organizerID.(string) {
+		role, _ := c.Get("role")
+		if role != "ADMIN" {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Acesso negado."})
+			return
+		}
+	}
+
+	if err := h.ticketTypeRepo.Delete(c.Request.Context(), typeID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao remover tipo de ingresso."})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Tipo de ingresso removido."})
 }

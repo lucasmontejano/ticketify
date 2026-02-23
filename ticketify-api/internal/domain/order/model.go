@@ -16,6 +16,7 @@ type Order struct {
 	ID               string    `json:"id"`
 	UserID           string    `json:"user_id"`
 	EventID          string    `json:"event_id"`
+	TicketTypeID     string    `json:"ticket_type_id"`
 	Quantity         int       `json:"quantity"`
 	Amount           float64   `json:"amount"`
 	Currency         string    `json:"currency"`
@@ -30,9 +31,11 @@ type Order struct {
 	IsHighRisk       bool      `json:"is_high_risk"`
 	CreatedAt        time.Time `json:"created_at"`
 	UpdatedAt        time.Time `json:"updated_at"`
+	TicketTypeName   string    `json:"ticket_type_name,omitempty"`
 }
 
 type CreateOrderRequest struct {
-	EventID  string `json:"event_id" binding:"required"`
-	Quantity int    `json:"quantity" binding:"required,min=1,max=4"`
+	EventID      string `json:"event_id" binding:"required"`
+	TicketTypeID string `json:"ticket_type_id" binding:"required"`
+	Quantity     int    `json:"quantity" binding:"required,min=1,max=4"`
 }

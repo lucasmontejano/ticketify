@@ -1,6 +1,9 @@
 package handler
 
 import (
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -9,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/pquerna/otp/totp"
 	"github.com/redis/go-redis/v9"
 	"github.com/ticketify/ticketify-api/internal/domain/user"
 	"github.com/ticketify/ticketify-api/internal/fraud"
@@ -264,6 +268,20 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		UserID: &u.ID, Email: req.Email, IP: ip, UserAgent: &ua, Success: true,
 	})
 
+	// If 2FA is enabled, return a partial token that requires TOTP validation
+	if u.TOTPEnabled {
+		partialToken, err := h.generatePartialToken(u)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao gerar token."})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"requires_2fa": true,
+			"partial_token": partialToken,
+		})
+		return
+	}
+
 	// Generate JWT
 	token, err := h.generateToken(u)
 	if err != nil {
@@ -348,6 +366,243 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 		"token": token,
 		"user":  u.ToResponse(),
 	})
+}
+
+// Setup2FA godoc
+// @Summary      Gerar segredo TOTP para 2FA
+// @Tags         Auth
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {object} map[string]interface{}
+// @Router       /auth/2fa/setup [post]
+func (h *AuthHandler) Setup2FA(c *gin.Context) {
+	userID, _ := c.Get("user_id")
+	u, err := h.userRepo.FindByID(c.Request.Context(), userID.(string))
+	if err != nil || u == nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Usuário não encontrado."})
+		return
+	}
+
+	if u.TOTPEnabled {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "2FA já está ativado."})
+		return
+	}
+
+	key, err := totp.Generate(totp.GenerateOpts{
+		Issuer:      "Ticketify",
+		AccountName: u.Email,
+	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao gerar segredo 2FA."})
+		return
+	}
+
+	// Generate backup codes
+	backupCodes := make([]string, 8)
+	for i := range backupCodes {
+		b := make([]byte, 4)
+		rand.Read(b)
+		backupCodes[i] = hex.EncodeToString(b)
+	}
+
+	// Store the secret (not yet enabled)
+	if err := h.userRepo.SetTOTPSecret(c.Request.Context(), u.ID, key.Secret(), backupCodes); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao salvar segredo 2FA."})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"secret":       key.Secret(),
+		"url":          key.URL(),
+		"backup_codes": backupCodes,
+	})
+}
+
+// Verify2FA godoc
+// @Summary      Verificar código TOTP e ativar 2FA
+// @Tags         Auth
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        body body object true "Código TOTP" example({"code":"123456"})
+// @Success      200 {object} map[string]interface{}
+// @Router       /auth/2fa/verify [post]
+func (h *AuthHandler) Verify2FA(c *gin.Context) {
+	userID, _ := c.Get("user_id")
+	var req struct {
+		Code string `json:"code" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Código é obrigatório."})
+		return
+	}
+
+	u, err := h.userRepo.FindByID(c.Request.Context(), userID.(string))
+	if err != nil || u == nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Usuário não encontrado."})
+		return
+	}
+
+	if u.TOTPSecret == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Configure o 2FA primeiro."})
+		return
+	}
+
+	if !totp.Validate(req.Code, *u.TOTPSecret) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Código inválido."})
+		return
+	}
+
+	if err := h.userRepo.EnableTOTP(c.Request.Context(), u.ID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao ativar 2FA."})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "2FA ativado com sucesso."})
+}
+
+// Disable2FA godoc
+// @Summary      Desativar 2FA
+// @Tags         Auth
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        body body object true "Senha para confirmação" example({"password":"Senha123"})
+// @Success      200 {object} map[string]interface{}
+// @Router       /auth/2fa/disable [post]
+func (h *AuthHandler) Disable2FA(c *gin.Context) {
+	userID, _ := c.Get("user_id")
+	var req struct {
+		Password string `json:"password" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Senha é obrigatória."})
+		return
+	}
+
+	u, err := h.userRepo.FindByID(c.Request.Context(), userID.(string))
+	if err != nil || u == nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Usuário não encontrado."})
+		return
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(req.Password)); err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Senha incorreta."})
+		return
+	}
+
+	if err := h.userRepo.DisableTOTP(c.Request.Context(), u.ID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao desativar 2FA."})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "2FA desativado com sucesso."})
+}
+
+// Validate2FA godoc
+// @Summary      Validar código TOTP durante login
+// @Tags         Auth
+// @Accept       json
+// @Produce      json
+// @Param        body body object true "Token parcial e código TOTP" example({"partial_token":"...","code":"123456"})
+// @Success      200 {object} map[string]interface{}
+// @Router       /auth/2fa/validate [post]
+func (h *AuthHandler) Validate2FA(c *gin.Context) {
+	var req struct {
+		PartialToken string `json:"partial_token" binding:"required"`
+		Code         string `json:"code" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Token parcial e código são obrigatórios."})
+		return
+	}
+
+	// Parse partial token
+	token, err := jwt.Parse(req.PartialToken, func(t *jwt.Token) (interface{}, error) {
+		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, jwt.ErrSignatureInvalid
+		}
+		return []byte(h.jwtSecret), nil
+	})
+	if err != nil || !token.Valid {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Token parcial inválido."})
+		return
+	}
+
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Token inválido."})
+		return
+	}
+
+	// Check this is a partial 2FA token
+	if purpose, _ := claims["purpose"].(string); purpose != "2fa" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Token não é um token 2FA."})
+		return
+	}
+
+	userID, _ := claims["sub"].(string)
+	u, err := h.userRepo.FindByID(c.Request.Context(), userID)
+	if err != nil || u == nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Usuário não encontrado."})
+		return
+	}
+
+	if u.TOTPSecret == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "2FA não configurado."})
+		return
+	}
+
+	// Try TOTP code
+	valid := totp.Validate(req.Code, *u.TOTPSecret)
+
+	// If not valid, try backup codes
+	if !valid {
+		for i, bc := range u.TOTPBackupCodes {
+			if bc == req.Code {
+				valid = true
+				// Remove used backup code
+				u.TOTPBackupCodes = append(u.TOTPBackupCodes[:i], u.TOTPBackupCodes[i+1:]...)
+				h.userRepo.SetTOTPSecret(c.Request.Context(), u.ID, *u.TOTPSecret, u.TOTPBackupCodes)
+				break
+			}
+		}
+	}
+
+	if !valid {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Código 2FA inválido."})
+		return
+	}
+
+	// Generate full JWT
+	fullToken, err := h.generateToken(u)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao gerar token."})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"token": fullToken,
+		"user":  u.ToResponse(),
+	})
+}
+
+func (h *AuthHandler) generatePartialToken(u *user.User) (string, error) {
+	claims := jwt.MapClaims{
+		"sub":     u.ID,
+		"purpose": "2fa",
+		"jti":     uuid.New().String(),
+		"exp":     time.Now().Add(5 * time.Minute).Unix(),
+		"iat":     time.Now().Unix(),
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	return token.SignedString([]byte(h.jwtSecret))
+}
+
+func generateBackupCode() string {
+	b := make([]byte, 4)
+	rand.Read(b)
+	return fmt.Sprintf("%s-%s", hex.EncodeToString(b[:2]), hex.EncodeToString(b[2:]))
 }
 
 func (h *AuthHandler) generateToken(u *user.User) (string, error) {

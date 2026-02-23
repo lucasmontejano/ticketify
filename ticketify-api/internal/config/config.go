@@ -21,6 +21,11 @@ type Config struct {
 	SMTPUsername              string
 	SMTPPassword              string
 	SMTPFrom                  string
+	UploadProvider            string // "local" or "s3"
+	UploadLocalPath           string
+	AWSS3Bucket               string
+	AWSS3Region               string
+	AWSS3Endpoint             string
 }
 
 func Load() (*Config, error) {
@@ -39,6 +44,11 @@ func Load() (*Config, error) {
 		SMTPUsername:              os.Getenv("SMTP_USERNAME"),
 		SMTPPassword:              os.Getenv("SMTP_PASSWORD"),
 		SMTPFrom:                  getEnv("SMTP_FROM", "noreply@ticketify.com.br"),
+		UploadProvider:            getEnv("UPLOAD_PROVIDER", "local"),
+		UploadLocalPath:           getEnv("UPLOAD_LOCAL_PATH", "./uploads"),
+		AWSS3Bucket:               os.Getenv("AWS_S3_BUCKET"),
+		AWSS3Region:               getEnv("AWS_S3_REGION", "us-east-1"),
+		AWSS3Endpoint:             os.Getenv("AWS_S3_ENDPOINT"),
 	}
 
 	if cfg.DatabaseURL == "" {

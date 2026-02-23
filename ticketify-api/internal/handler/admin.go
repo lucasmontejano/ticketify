@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -205,6 +206,68 @@ func (h *AdminHandler) GetStats(c *gin.Context) {
 			"total_revenue": totalRevenue,
 		},
 	})
+}
+
+// ListAuditLogs godoc
+// @Summary      Listar logs de auditoria (admin)
+// @Tags         Admin
+// @Security     BearerAuth
+// @Produce      json
+// @Param        entity_type query string false "Tipo de entidade"
+// @Param        action query string false "Ação"
+// @Success      200 {object} map[string]interface{}
+// @Router       /admin/audit-logs [get]
+func (h *AdminHandler) ListAuditLogs(c *gin.Context) {
+	entityType := c.Query("entity_type")
+	action := c.Query("action")
+
+	query := `
+		SELECT al.id, al.admin_user_id, u.name AS admin_name, al.action, al.entity_type,
+		       al.entity_id, al.details, al.ip_address, al.created_at
+		FROM audit_logs al
+		LEFT JOIN users u ON u.id = al.admin_user_id
+		WHERE 1=1`
+	args := []interface{}{}
+	argIdx := 1
+
+	if entityType != "" {
+		query += fmt.Sprintf(" AND al.entity_type = $%d", argIdx)
+		args = append(args, entityType)
+		argIdx++
+	}
+	if action != "" {
+		query += fmt.Sprintf(" AND al.action = $%d", argIdx)
+		args = append(args, action)
+		argIdx++
+	}
+
+	query += " ORDER BY al.created_at DESC LIMIT 100"
+
+	rows, err := h.pool.Query(c.Request.Context(), query, args...)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao buscar logs de auditoria."})
+		return
+	}
+	defer rows.Close()
+
+	var logs []gin.H
+	for rows.Next() {
+		var id, adminUserID, adminName, act, entType string
+		var entityID *string
+		var details interface{}
+		var ipAddress *string
+		var createdAt interface{}
+		if err := rows.Scan(&id, &adminUserID, &adminName, &act, &entType, &entityID, &details, &ipAddress, &createdAt); err != nil {
+			continue
+		}
+		logs = append(logs, gin.H{
+			"id": id, "admin_user_id": adminUserID, "admin_name": adminName,
+			"action": act, "entity_type": entType, "entity_id": entityID,
+			"details": details, "ip_address": ipAddress, "created_at": createdAt,
+		})
+	}
+
+	c.JSON(http.StatusOK, gin.H{"audit_logs": logs})
 }
 
 // ListOrders godoc

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/ticketify/ticketify-api/internal/domain/event"
+	"github.com/ticketify/ticketify-api/internal/domain/tickettype"
 )
 
 type EventRepository struct {
@@ -34,17 +35,27 @@ func (r *EventRepository) Create(ctx context.Context, e *event.Event) error {
 
 func (r *EventRepository) FindByID(ctx context.Context, id string) (*event.Event, error) {
 	query := `
-		SELECT id, name, description, venue, city, state, category, event_date,
-			total_tickets, available_tickets, price, image_url, is_active, organizer_id,
-			created_at, updated_at
-		FROM events WHERE id = $1`
+		SELECT e.id, e.name, e.description, e.venue, e.city, e.state, e.category, e.event_date,
+			COALESCE(agg.total_tickets, e.total_tickets),
+			COALESCE(agg.available_tickets, e.available_tickets),
+			COALESCE(agg.min_price, e.price),
+			e.image_url, e.is_active, e.organizer_id,
+			e.created_at, e.updated_at
+		FROM events e
+		LEFT JOIN LATERAL (
+			SELECT SUM(total_quantity)::int AS total_tickets,
+				   SUM(available_quantity)::int AS available_tickets,
+				   MIN(price) AS min_price
+			FROM ticket_types WHERE event_id = e.id AND is_active = true
+		) agg ON true
+		WHERE e.id = $1`
 
-	e := &event.Event{}
+	ev := &event.Event{}
 	err := r.pool.QueryRow(ctx, query, id).Scan(
-		&e.ID, &e.Name, &e.Description, &e.Venue, &e.City, &e.State,
-		&e.Category, &e.EventDate, &e.TotalTickets, &e.AvailableTickets,
-		&e.Price, &e.ImageURL, &e.IsActive, &e.OrganizerID,
-		&e.CreatedAt, &e.UpdatedAt,
+		&ev.ID, &ev.Name, &ev.Description, &ev.Venue, &ev.City, &ev.State,
+		&ev.Category, &ev.EventDate, &ev.TotalTickets, &ev.AvailableTickets,
+		&ev.Price, &ev.ImageURL, &ev.IsActive, &ev.OrganizerID,
+		&ev.CreatedAt, &ev.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -52,7 +63,33 @@ func (r *EventRepository) FindByID(ctx context.Context, id string) (*event.Event
 	if err != nil {
 		return nil, err
 	}
-	return e, nil
+
+	// Load ticket types
+	ttQuery := `
+		SELECT id, event_id, name, description, price, total_quantity, available_quantity,
+			is_active, sort_order, created_at, updated_at
+		FROM ticket_types WHERE event_id = $1
+		ORDER BY sort_order ASC, created_at ASC`
+
+	rows, err := r.pool.Query(ctx, ttQuery, id)
+	if err != nil {
+		return ev, nil // Return event even if ticket types fail
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		tt := &tickettype.TicketType{}
+		if err := rows.Scan(
+			&tt.ID, &tt.EventID, &tt.Name, &tt.Description, &tt.Price,
+			&tt.TotalQuantity, &tt.AvailableQuantity, &tt.IsActive, &tt.SortOrder,
+			&tt.CreatedAt, &tt.UpdatedAt,
+		); err != nil {
+			continue
+		}
+		ev.TicketTypes = append(ev.TicketTypes, tt)
+	}
+
+	return ev, nil
 }
 
 func (r *EventRepository) List(ctx context.Context, params event.ListParams) ([]*event.Event, int, error) {
@@ -63,43 +100,53 @@ func (r *EventRepository) List(ctx context.Context, params event.ListParams) ([]
 		params.PerPage = 12
 	}
 
-	where := []string{"is_active = true", "event_date > NOW()"}
+	where := []string{"e.is_active = true", "e.event_date > NOW()"}
 	args := []interface{}{}
 	argIdx := 1
 
 	if params.Category != "" {
-		where = append(where, fmt.Sprintf("category = $%d::event_category", argIdx))
+		where = append(where, fmt.Sprintf("e.category = $%d::event_category", argIdx))
 		args = append(args, params.Category)
 		argIdx++
 	}
 	if params.City != "" {
-		where = append(where, fmt.Sprintf("LOWER(city) LIKE LOWER($%d)", argIdx))
+		where = append(where, fmt.Sprintf("LOWER(e.city) LIKE LOWER($%d)", argIdx))
 		args = append(args, "%"+params.City+"%")
 		argIdx++
 	}
 	if params.Search != "" {
-		where = append(where, fmt.Sprintf("(LOWER(name) LIKE LOWER($%d) OR LOWER(description) LIKE LOWER($%d))", argIdx, argIdx))
-		args = append(args, "%"+params.Search+"%")
+		where = append(where, fmt.Sprintf("e.search_vector @@ plainto_tsquery('portuguese', $%d)", argIdx))
+		args = append(args, params.Search)
 		argIdx++
 	}
 
 	whereClause := strings.Join(where, " AND ")
 
 	// Count total
-	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM events WHERE %s", whereClause)
+	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM events e WHERE %s", whereClause)
 	var total int
 	if err := r.pool.QueryRow(ctx, countQuery, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 
-	// Fetch page
+	// Fetch page with aggregated ticket type data
 	offset := (params.Page - 1) * params.PerPage
 	listQuery := fmt.Sprintf(`
-		SELECT id, name, description, venue, city, state, category, event_date,
-			total_tickets, available_tickets, price, image_url, is_active, organizer_id,
-			created_at, updated_at
-		FROM events WHERE %s
-		ORDER BY event_date ASC
+		SELECT e.id, e.name, e.description, e.venue, e.city, e.state, e.category, e.event_date,
+			COALESCE(agg.total_tickets, e.total_tickets),
+			COALESCE(agg.available_tickets, e.available_tickets),
+			COALESCE(agg.min_price, e.price),
+			e.image_url, e.is_active, e.organizer_id,
+			e.created_at, e.updated_at
+		FROM events e
+		LEFT JOIN LATERAL (
+			SELECT SUM(total_quantity)::int AS total_tickets,
+				   SUM(available_quantity)::int AS available_tickets,
+				   MIN(price) AS min_price
+			FROM ticket_types WHERE event_id = e.id AND is_active = true
+		) agg ON true
+		WHERE %s
+		ORDER BY e.event_date ASC
 		LIMIT $%d OFFSET $%d`, whereClause, argIdx, argIdx+1)
 	args = append(args, params.PerPage, offset)
 
@@ -111,16 +158,16 @@ func (r *EventRepository) List(ctx context.Context, params event.ListParams) ([]
 
 	var events []*event.Event
 	for rows.Next() {
-		e := &event.Event{}
+		ev := &event.Event{}
 		if err := rows.Scan(
-			&e.ID, &e.Name, &e.Description, &e.Venue, &e.City, &e.State,
-			&e.Category, &e.EventDate, &e.TotalTickets, &e.AvailableTickets,
-			&e.Price, &e.ImageURL, &e.IsActive, &e.OrganizerID,
-			&e.CreatedAt, &e.UpdatedAt,
+			&ev.ID, &ev.Name, &ev.Description, &ev.Venue, &ev.City, &ev.State,
+			&ev.Category, &ev.EventDate, &ev.TotalTickets, &ev.AvailableTickets,
+			&ev.Price, &ev.ImageURL, &ev.IsActive, &ev.OrganizerID,
+			&ev.CreatedAt, &ev.UpdatedAt,
 		); err != nil {
 			return nil, 0, err
 		}
-		events = append(events, e)
+		events = append(events, ev)
 	}
 
 	return events, total, nil
@@ -148,11 +195,21 @@ func (r *EventRepository) Delete(ctx context.Context, id string) error {
 
 func (r *EventRepository) ListByOrganizer(ctx context.Context, organizerID string) ([]*event.Event, error) {
 	query := `
-		SELECT id, name, description, venue, city, state, category, event_date,
-			total_tickets, available_tickets, price, image_url, is_active, organizer_id,
-			created_at, updated_at
-		FROM events WHERE organizer_id = $1
-		ORDER BY created_at DESC`
+		SELECT e.id, e.name, e.description, e.venue, e.city, e.state, e.category, e.event_date,
+			COALESCE(agg.total_tickets, e.total_tickets),
+			COALESCE(agg.available_tickets, e.available_tickets),
+			COALESCE(agg.min_price, e.price),
+			e.image_url, e.is_active, e.organizer_id,
+			e.created_at, e.updated_at
+		FROM events e
+		LEFT JOIN LATERAL (
+			SELECT SUM(total_quantity)::int AS total_tickets,
+				   SUM(available_quantity)::int AS available_tickets,
+				   MIN(price) AS min_price
+			FROM ticket_types WHERE event_id = e.id AND is_active = true
+		) agg ON true
+		WHERE e.organizer_id = $1
+		ORDER BY e.created_at DESC`
 
 	rows, err := r.pool.Query(ctx, query, organizerID)
 	if err != nil {
@@ -162,16 +219,16 @@ func (r *EventRepository) ListByOrganizer(ctx context.Context, organizerID strin
 
 	var events []*event.Event
 	for rows.Next() {
-		e := &event.Event{}
+		ev := &event.Event{}
 		if err := rows.Scan(
-			&e.ID, &e.Name, &e.Description, &e.Venue, &e.City, &e.State,
-			&e.Category, &e.EventDate, &e.TotalTickets, &e.AvailableTickets,
-			&e.Price, &e.ImageURL, &e.IsActive, &e.OrganizerID,
-			&e.CreatedAt, &e.UpdatedAt,
+			&ev.ID, &ev.Name, &ev.Description, &ev.Venue, &ev.City, &ev.State,
+			&ev.Category, &ev.EventDate, &ev.TotalTickets, &ev.AvailableTickets,
+			&ev.Price, &ev.ImageURL, &ev.IsActive, &ev.OrganizerID,
+			&ev.CreatedAt, &ev.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
-		events = append(events, e)
+		events = append(events, ev)
 	}
 
 	return events, nil

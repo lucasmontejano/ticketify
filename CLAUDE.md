@@ -59,3 +59,12 @@ Ticketify is a Brazilian online ticket sales platform (pt-BR locale) with a **se
 - UUIDs for all database primary keys
 - Frontend communicates with backend exclusively via REST API (`NEXT_PUBLIC_API_URL`)
 - API routes are versioned under `/v1/`
+
+## Agent Context Files
+
+Detailed context documents for AI agents are in `docs/agent-context/`. **Read the relevant file before starting any task:**
+
+- **Full-stack tasks** (cross-cutting, new entities end-to-end): read `docs/agent-context/fullstack.md`
+- **Frontend-only tasks** (pages, components, styling, API client): read `docs/agent-context/frontend.md`
+- **Backend-only tasks** (handlers, middleware, services, Go code): read `docs/agent-context/backend.md`
+- **Database tasks** (migrations, schema, queries, indexes): read `docs/agent-context/database.md`

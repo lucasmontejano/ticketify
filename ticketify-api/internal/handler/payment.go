@@ -8,12 +8,13 @@ import (
 )
 
 type PaymentHandler struct {
-	paymentService *service.PaymentService
-	webhookSecret  string
+	paymentService      *service.PaymentService
+	webhookRetryService *service.WebhookRetryService
+	webhookSecret       string
 }
 
-func NewPaymentHandler(svc *service.PaymentService, webhookSecret string) *PaymentHandler {
-	return &PaymentHandler{paymentService: svc, webhookSecret: webhookSecret}
+func NewPaymentHandler(svc *service.PaymentService, retryService *service.WebhookRetryService, webhookSecret string) *PaymentHandler {
+	return &PaymentHandler{paymentService: svc, webhookRetryService: retryService, webhookSecret: webhookSecret}
 }
 
 // CreatePreference godoc
@@ -40,6 +41,26 @@ func (h *PaymentHandler) CreatePreference(c *gin.Context) {
 	})
 }
 
+// CheckPaymentStatus godoc
+// @Summary      Verificar status do pagamento no MercadoPago
+// @Tags         Payments
+// @Security     BearerAuth
+// @Produce      json
+// @Param        orderId path string true "ID do pedido"
+// @Success      200 {object} map[string]interface{}
+// @Router       /payments/check/{orderId} [get]
+func (h *PaymentHandler) CheckPaymentStatus(c *gin.Context) {
+	orderID := c.Param("orderId")
+
+	status, err := h.paymentService.CheckPaymentStatus(c.Request.Context(), orderID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"status": status})
+}
+
 type webhookPayload struct {
 	Action string `json:"action"`
 	Data   struct {
@@ -63,17 +84,27 @@ func (h *PaymentHandler) Webhook(c *gin.Context) {
 
 	// In production, verify X-Signature header against webhookSecret
 	// For now, process the webhook
-	externalRef := c.Query("external_reference")
-	if externalRef == "" {
-		externalRef = payload.Data.ID
+
+	// Look up the actual payment status from MercadoPago using the payment ID.
+	// The webhook payload only tells us something changed — we must query the real status.
+	ctx := c.Request.Context()
+	paymentID := payload.Data.ID
+	if paymentID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "ID do pagamento ausente"})
+		return
 	}
 
-	status := c.Query("status")
-	if status == "" {
-		status = "approved" // default for payment.created
+	info, externalRef, err := h.paymentService.LookupPayment(ctx, paymentID)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{"status": "ignored", "reason": err.Error()})
+		return
 	}
 
-	if err := h.paymentService.ProcessWebhook(c.Request.Context(), payload.Action, externalRef, status); err != nil {
+	if err := h.paymentService.ProcessWebhook(ctx, payload.Action, externalRef, info.Status); err != nil {
+		// Enqueue for retry instead of silently failing
+		if h.webhookRetryService != nil {
+			h.webhookRetryService.Enqueue(ctx, payload.Action, externalRef, info.Status, err.Error())
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}

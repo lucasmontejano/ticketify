@@ -13,8 +13,8 @@ function FailureContent() {
   return (
     <Card className="text-center">
       <div className="text-6xl mb-4">❌</div>
-      <h1 className="text-2xl font-bold text-gray-900 mb-2">Pagamento Não Aprovado</h1>
-      <p className="text-gray-600 mb-6">
+      <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Pagamento Não Aprovado</h1>
+      <p className="text-gray-600 dark:text-gray-400 mb-6">
         Houve um problema com seu pagamento. Tente novamente ou use outro método de pagamento.
       </p>
       <div className="space-y-3">
@@ -33,9 +33,9 @@ function FailureContent() {
 
 export default function PaymentFailurePage() {
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center">
       <div className="max-w-md w-full px-4">
-        <Suspense fallback={<div className="text-center text-gray-500">Carregando...</div>}>
+        <Suspense fallback={<div className="text-center text-gray-500 dark:text-gray-400">Carregando...</div>}>
           <FailureContent />
         </Suspense>
       </div>

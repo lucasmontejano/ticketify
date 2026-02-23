@@ -23,14 +23,14 @@ func NewOrderHandler(repo order.Repository, svc *service.OrderService) *OrderHan
 // @Security     BearerAuth
 // @Accept       json
 // @Produce      json
-// @Param        body body object true "Dados do pedido" example({"event_id":"uuid","quantity":2})
+// @Param        body body object true "Dados do pedido"
 // @Success      201 {object} map[string]interface{}
 // @Failure      400 {object} map[string]interface{}
 // @Router       /orders [post]
 func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	var req order.CreateOrderRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Dados inválidos. Quantidade deve ser entre 1 e 4."})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Dados inválidos. Tipo de ingresso e quantidade são obrigatórios."})
 		return
 	}
 
@@ -41,6 +41,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	o := &order.Order{
 		UserID:         userID.(string),
 		EventID:        req.EventID,
+		TicketTypeID:   req.TicketTypeID,
 		Quantity:       req.Quantity,
 		BuyerIP:        ip,
 		BuyerUserAgent: &ua,
@@ -103,6 +104,31 @@ func (h *OrderHandler) GetOrder(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"order": o})
+}
+
+// GetOrderStatus returns just the status of an order (lightweight endpoint for polling)
+func (h *OrderHandler) GetOrderStatus(c *gin.Context) {
+	id := c.Param("id")
+	userID, _ := c.Get("user_id")
+
+	o, err := h.orderRepo.FindByID(c.Request.Context(), id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao buscar pedido."})
+		return
+	}
+	if o == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Pedido não encontrado."})
+		return
+	}
+	if o.UserID != userID.(string) {
+		role, _ := c.Get("role")
+		if role != "ADMIN" {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Acesso negado."})
+			return
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{"status": o.Status})
 }
 
 // CancelOrder godoc

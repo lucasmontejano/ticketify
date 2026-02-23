@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api, type Order, type Ticket, APIError } from '@/lib/api-client';
@@ -32,26 +32,58 @@ export default function OrderDetailPage() {
   const [isCancelling, setIsCancelling] = useState(false);
   const [error, setError] = useState('');
 
+  const fetchOrder = useCallback(async () => {
+    try {
+      const data = await api.orders.getById(params.id as string);
+      setOrder(data.order);
+      if (data.order.status === 'CONFIRMED') {
+        const ticketData = await api.tickets.listMine();
+        setTickets((ticketData.tickets || []).filter(t => t.order_id === data.order.id));
+      }
+      return data.order.status;
+    } catch {
+      setError('Pedido não encontrado.');
+      return null;
+    } finally {
+      setIsLoading(false);
+    }
+  }, [params.id]);
+
   useEffect(() => {
     if (authLoading) return;
     if (!user) { router.push('/login'); return; }
-
-    async function fetchOrder() {
-      try {
-        const data = await api.orders.getById(params.id as string);
-        setOrder(data.order);
-        if (data.order.status === 'CONFIRMED') {
-          const ticketData = await api.tickets.listMine();
-          setTickets((ticketData.tickets || []).filter(t => t.order_id === data.order.id));
-        }
-      } catch {
-        setError('Pedido não encontrado.');
-      } finally {
-        setIsLoading(false);
-      }
-    }
     fetchOrder();
-  }, [params.id, user, authLoading, router]);
+  }, [fetchOrder, user, authLoading, router]);
+
+  // Poll for status changes when order is PROCESSING
+  useEffect(() => {
+    if (!order || order.status !== 'PROCESSING') return;
+    const interval = setInterval(async () => {
+      try {
+        // Actively check MercadoPago for payment status
+        await api.payments.checkStatus(order.id);
+      } catch { /* ignore */ }
+      const status = await fetchOrder();
+      if (status && status !== 'PROCESSING') {
+        clearInterval(interval);
+      }
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [order?.id, order?.status, fetchOrder]);
+
+  // Check once for refund/chargeback on CONFIRMED orders
+  useEffect(() => {
+    if (!order || order.status !== 'CONFIRMED') return;
+    const check = async () => {
+      try {
+        const res = await api.payments.checkStatus(order.id);
+        if (res.status !== 'CONFIRMED') {
+          fetchOrder();
+        }
+      } catch { /* ignore */ }
+    };
+    check();
+  }, [order?.id, order?.status, fetchOrder]);
 
   const handleCancel = async () => {
     if (!order) return;
@@ -70,7 +102,10 @@ export default function OrderDetailPage() {
     if (!order) return;
     try {
       const data = await api.payments.createPreference(order.id);
-      window.location.href = data.init_point;
+      // Open MercadoPago in a new tab
+      window.open(data.init_point, '_blank');
+      // Redirect current page to orders list so user can check status
+      router.push('/orders');
     } catch (err) {
       setError(err instanceof APIError ? err.message : 'Erro ao processar pagamento.');
     }
@@ -138,6 +173,16 @@ export default function OrderDetailPage() {
 
           {error && (
             <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 px-4 py-3 rounded mb-6">{error}</div>
+          )}
+
+          {(order.status === 'REFUNDED' || order.status === 'CHARGEBACK') && (
+            <div className="bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-400 px-4 py-3 rounded mb-6">
+              <p className="font-medium">
+                {order.status === 'REFUNDED'
+                  ? 'Este pedido foi reembolsado. O valor será devolvido conforme o meio de pagamento utilizado.'
+                  : 'Este pedido sofreu um chargeback. Os ingressos associados foram invalidados.'}
+              </p>
+            </div>
           )}
 
           {order.status === 'PENDING' && (

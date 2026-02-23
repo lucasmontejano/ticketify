@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { api, type Event, APIError } from '@/lib/api-client';
+import { api, type Event, type TicketType, APIError } from '@/lib/api-client';
 import { useAuth } from '@/contexts/AuthContext';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -17,6 +17,7 @@ export default function CheckoutPage() {
   const router = useRouter();
   const { user } = useAuth();
   const [event, setEvent] = useState<Event | null>(null);
+  const [selectedType, setSelectedType] = useState<TicketType | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -31,6 +32,11 @@ export default function CheckoutPage() {
       try {
         const data = await api.events.getById(params.id as string);
         setEvent(data.event);
+        // Auto-select the first active ticket type
+        const activeTypes = data.event.ticket_types?.filter(tt => tt.is_active && tt.available_quantity > 0) || [];
+        if (activeTypes.length > 0) {
+          setSelectedType(activeTypes[0]);
+        }
       } catch {
         setError('Evento não encontrado.');
       } finally {
@@ -41,11 +47,15 @@ export default function CheckoutPage() {
   }, [params.id, user, router]);
 
   const handleSubmit = async () => {
-    if (!event) return;
+    if (!event || !selectedType) return;
     setIsSubmitting(true);
     setError('');
     try {
-      const data = await api.orders.create({ event_id: event.id, quantity });
+      const data = await api.orders.create({
+        event_id: event.id,
+        ticket_type_id: selectedType.id,
+        quantity,
+      });
       router.push(`/orders/${data.order.id}`);
     } catch (err) {
       if (err instanceof APIError) {
@@ -62,8 +72,8 @@ export default function CheckoutPage() {
     return (
       <div className="container mx-auto px-4 py-12">
         <div className="max-w-2xl mx-auto animate-pulse space-y-6">
-          <div className="h-8 bg-gray-200 rounded w-1/3" />
-          <div className="h-48 bg-gray-200 rounded" />
+          <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-1/3" />
+          <div className="h-48 bg-gray-200 dark:bg-gray-700 rounded" />
         </div>
       </div>
     );
@@ -72,70 +82,125 @@ export default function CheckoutPage() {
   if (!event) {
     return (
       <div className="container mx-auto px-4 py-12 text-center">
-        <p className="text-gray-600">{error || 'Evento não encontrado'}</p>
+        <p className="text-gray-600 dark:text-gray-400">{error || 'Evento não encontrado'}</p>
       </div>
     );
   }
 
-  const maxQty = Math.min(4, event.available_tickets);
-  const total = event.price * quantity;
+  const ticketTypes = event.ticket_types?.filter(tt => tt.is_active) || [];
+  const maxQty = selectedType ? Math.min(4, selectedType.available_quantity) : 0;
+  const unitPrice = selectedType?.price || 0;
+  const total = unitPrice * quantity;
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
       <div className="container mx-auto px-4 py-8">
         <div className="max-w-2xl mx-auto">
-          <Link href={`/events/${event.id}`} className="text-blue-600 hover:underline text-sm mb-4 inline-block">
+          <Link href={`/events/${event.id}`} className="text-violet-600 dark:text-violet-400 hover:underline text-sm mb-4 inline-block">
             ← Voltar para o Evento
           </Link>
 
-          <h1 className="text-3xl font-bold text-gray-900 mb-6">Checkout</h1>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-6">Checkout</h1>
 
           <Card className="mb-6">
-            <h2 className="text-xl font-bold text-gray-900 mb-2">{event.name}</h2>
-            <p className="text-gray-600 mb-1">{event.venue} — {event.city}, {event.state}</p>
-            <p className="text-gray-600">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{event.name}</h2>
+            <p className="text-gray-600 dark:text-gray-400 mb-1">{event.venue} — {event.city}, {event.state}</p>
+            <p className="text-gray-600 dark:text-gray-400">
               {new Date(event.event_date).toLocaleDateString('pt-BR', {
                 day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
               })}
             </p>
           </Card>
 
-          <Card className="mb-6">
-            <h3 className="text-lg font-bold text-gray-900 mb-4">Quantidade de Ingressos</h3>
-
-            <div className="flex items-center gap-4 mb-6">
-              <button
-                onClick={() => setQuantity(q => Math.max(1, q - 1))}
-                disabled={quantity <= 1}
-                className="w-10 h-10 rounded-full border border-gray-300 flex items-center justify-center text-lg font-bold disabled:opacity-50 hover:bg-gray-50"
-              >
-                -
-              </button>
-              <span className="text-2xl font-bold text-gray-900 w-12 text-center">{quantity}</span>
-              <button
-                onClick={() => setQuantity(q => Math.min(maxQty, q + 1))}
-                disabled={quantity >= maxQty}
-                className="w-10 h-10 rounded-full border border-gray-300 flex items-center justify-center text-lg font-bold disabled:opacity-50 hover:bg-gray-50"
-              >
-                +
-              </button>
-              <span className="text-sm text-gray-500">Máximo {maxQty} por compra</span>
-            </div>
-
-            <div className="border-t pt-4 space-y-2">
-              <div className="flex justify-between text-gray-600">
-                <span>{quantity}x Ingresso</span>
-                <span>{formatPrice(event.price)} cada</span>
+          {ticketTypes.length > 0 && (
+            <Card className="mb-6">
+              <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Tipo de Ingresso</h3>
+              <div className="space-y-3">
+                {ticketTypes.map(tt => {
+                  const isSoldOut = tt.available_quantity <= 0;
+                  const isSelected = selectedType?.id === tt.id;
+                  return (
+                    <button
+                      key={tt.id}
+                      onClick={() => {
+                        if (!isSoldOut) {
+                          setSelectedType(tt);
+                          setQuantity(1);
+                        }
+                      }}
+                      disabled={isSoldOut}
+                      className={`w-full text-left p-4 rounded-lg border-2 transition-colors ${
+                        isSelected
+                          ? 'border-violet-500 bg-violet-50 dark:bg-violet-900/20'
+                          : isSoldOut
+                          ? 'border-gray-200 dark:border-gray-700 opacity-50 cursor-not-allowed'
+                          : 'border-gray-200 dark:border-gray-700 hover:border-violet-300 dark:hover:border-violet-700'
+                      }`}
+                    >
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <p className="font-semibold text-gray-900 dark:text-white">{tt.name}</p>
+                          {tt.description && (
+                            <p className="text-sm text-gray-500 dark:text-gray-400">{tt.description}</p>
+                          )}
+                          <p className="text-xs text-gray-400 mt-1">
+                            {isSoldOut ? 'Esgotado' : `${tt.available_quantity} disponíveis`}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-lg font-bold text-violet-600 dark:text-violet-400">
+                            {formatPrice(tt.price)}
+                          </p>
+                          {isSelected && (
+                            <span className="text-xs text-violet-600 dark:text-violet-400 font-medium">Selecionado</span>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-              <div className="flex justify-between text-xl font-bold text-gray-900">
-                <span>Total</span>
-                <span>{formatPrice(total)}</span>
+            </Card>
+          )}
+
+          {selectedType && (
+            <Card className="mb-6">
+              <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Quantidade de Ingressos</h3>
+
+              <div className="flex items-center gap-4 mb-6">
+                <button
+                  onClick={() => setQuantity(q => Math.max(1, q - 1))}
+                  disabled={quantity <= 1}
+                  className="w-10 h-10 rounded-full border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 flex items-center justify-center text-lg font-bold disabled:opacity-50 hover:bg-gray-50 dark:hover:bg-gray-800"
+                >
+                  -
+                </button>
+                <span className="text-2xl font-bold text-gray-900 dark:text-white w-12 text-center">{quantity}</span>
+                <button
+                  onClick={() => setQuantity(q => Math.min(maxQty, q + 1))}
+                  disabled={quantity >= maxQty}
+                  className="w-10 h-10 rounded-full border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 flex items-center justify-center text-lg font-bold disabled:opacity-50 hover:bg-gray-50 dark:hover:bg-gray-800"
+                >
+                  +
+                </button>
+                <span className="text-sm text-gray-500 dark:text-gray-400">Máximo {maxQty} por compra</span>
               </div>
-            </div>
-          </Card>
+
+              <div className="border-t border-gray-200 dark:border-gray-700 pt-4 space-y-2">
+                <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                  <span>{quantity}x {selectedType.name}</span>
+                  <span>{formatPrice(unitPrice)} cada</span>
+                </div>
+                <div className="flex justify-between text-xl font-bold text-gray-900 dark:text-white">
+                  <span>Total</span>
+                  <span>{formatPrice(total)}</span>
+                </div>
+              </div>
+            </Card>
+          )}
 
           {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded mb-6">
+            <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 px-4 py-3 rounded mb-6">
               {error}
             </div>
           )}
@@ -143,12 +208,12 @@ export default function CheckoutPage() {
           <Button
             className="w-full py-3 text-lg"
             onClick={handleSubmit}
-            disabled={isSubmitting}
+            disabled={isSubmitting || !selectedType}
           >
             {isSubmitting ? 'Processando...' : `Comprar ${formatPrice(total)}`}
           </Button>
 
-          <p className="text-center text-sm text-gray-500 mt-4">
+          <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-4">
             Você será redirecionado para o pagamento via Mercado Pago
           </p>
         </div>

@@ -26,6 +26,9 @@ type User struct {
 	BlockReason         *string    `json:"block_reason,omitempty"`
 	FailedLoginAttempts int        `json:"-"`
 	LockedUntil         *time.Time `json:"-"`
+	TOTPSecret          *string    `json:"-"`
+	TOTPEnabled         bool       `json:"totp_enabled"`
+	TOTPBackupCodes     []string   `json:"-"`
 	RegistrationIP      *string    `json:"-"`
 	RegistrationUA      *string    `json:"-"`
 	LastLoginIP         *string    `json:"-"`

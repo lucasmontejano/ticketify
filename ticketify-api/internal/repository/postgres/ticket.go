@@ -19,28 +19,40 @@ func NewTicketRepository(pool *pgxpool.Pool) *TicketRepository {
 
 func (r *TicketRepository) Create(ctx context.Context, t *ticket.Ticket) error {
 	query := `
-		INSERT INTO tickets (order_id, event_id, user_id, code)
-		VALUES ($1, $2, $3, $4)
-		RETURNING id, is_used, created_at`
+		INSERT INTO tickets (order_id, event_id, user_id, ticket_type_id, code, original_user_id)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		RETURNING id, is_used, is_transferred, created_at`
+
+	originalUserID := t.UserID
+	if t.OriginalUserID != "" {
+		originalUserID = t.OriginalUserID
+	}
 
 	return r.pool.QueryRow(ctx, query,
-		t.OrderID, t.EventID, t.UserID, t.Code,
-	).Scan(&t.ID, &t.IsUsed, &t.CreatedAt)
+		t.OrderID, t.EventID, t.UserID, t.TicketTypeID, t.Code, originalUserID,
+	).Scan(&t.ID, &t.IsUsed, &t.IsTransferred, &t.CreatedAt)
 }
 
 func (r *TicketRepository) FindByID(ctx context.Context, id string) (*ticket.Ticket, error) {
 	query := `
-		SELECT t.id, t.order_id, t.event_id, t.user_id, t.code, t.is_used, t.used_at, t.created_at,
-		       e.name, e.event_date, e.venue
+		SELECT t.id, t.order_id, t.event_id, t.user_id, t.ticket_type_id, t.code,
+			t.is_used, t.used_at, t.is_transferred, COALESCE(t.original_user_id, t.user_id),
+			t.created_at,
+			e.name, e.event_date, e.venue, e.city, e.state,
+			COALESCE(tt.name, '')
 		FROM tickets t
 		JOIN events e ON t.event_id = e.id
+		LEFT JOIN ticket_types tt ON t.ticket_type_id = tt.id
 		WHERE t.id = $1`
 
 	t := &ticket.Ticket{}
 	ev := &ticket.TicketEvent{}
 	err := r.pool.QueryRow(ctx, query, id).Scan(
-		&t.ID, &t.OrderID, &t.EventID, &t.UserID, &t.Code, &t.IsUsed, &t.UsedAt, &t.CreatedAt,
-		&ev.Name, &ev.EventDate, &ev.Venue,
+		&t.ID, &t.OrderID, &t.EventID, &t.UserID, &t.TicketTypeID, &t.Code,
+		&t.IsUsed, &t.UsedAt, &t.IsTransferred, &t.OriginalUserID,
+		&t.CreatedAt,
+		&ev.Name, &ev.EventDate, &ev.Venue, &ev.City, &ev.State,
+		&t.TicketTypeName,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -54,10 +66,14 @@ func (r *TicketRepository) FindByID(ctx context.Context, id string) (*ticket.Tic
 
 func (r *TicketRepository) ListByUser(ctx context.Context, userID string) ([]*ticket.Ticket, error) {
 	query := `
-		SELECT t.id, t.order_id, t.event_id, t.user_id, t.code, t.is_used, t.used_at, t.created_at,
-		       e.name, e.event_date, e.venue
+		SELECT t.id, t.order_id, t.event_id, t.user_id, t.ticket_type_id, t.code,
+			t.is_used, t.used_at, t.is_transferred, COALESCE(t.original_user_id, t.user_id),
+			t.created_at,
+			e.name, e.event_date, e.venue, e.city, e.state,
+			COALESCE(tt.name, '')
 		FROM tickets t
 		JOIN events e ON t.event_id = e.id
+		LEFT JOIN ticket_types tt ON t.ticket_type_id = tt.id
 		WHERE t.user_id = $1
 		ORDER BY t.created_at DESC`
 
@@ -72,8 +88,11 @@ func (r *TicketRepository) ListByUser(ctx context.Context, userID string) ([]*ti
 		t := &ticket.Ticket{}
 		ev := &ticket.TicketEvent{}
 		if err := rows.Scan(
-			&t.ID, &t.OrderID, &t.EventID, &t.UserID, &t.Code, &t.IsUsed, &t.UsedAt, &t.CreatedAt,
-			&ev.Name, &ev.EventDate, &ev.Venue,
+			&t.ID, &t.OrderID, &t.EventID, &t.UserID, &t.TicketTypeID, &t.Code,
+			&t.IsUsed, &t.UsedAt, &t.IsTransferred, &t.OriginalUserID,
+			&t.CreatedAt,
+			&ev.Name, &ev.EventDate, &ev.Venue, &ev.City, &ev.State,
+			&t.TicketTypeName,
 		); err != nil {
 			return nil, err
 		}
@@ -85,10 +104,14 @@ func (r *TicketRepository) ListByUser(ctx context.Context, userID string) ([]*ti
 
 func (r *TicketRepository) ListByOrder(ctx context.Context, orderID string) ([]*ticket.Ticket, error) {
 	query := `
-		SELECT t.id, t.order_id, t.event_id, t.user_id, t.code, t.is_used, t.used_at, t.created_at,
-		       e.name, e.event_date, e.venue
+		SELECT t.id, t.order_id, t.event_id, t.user_id, t.ticket_type_id, t.code,
+			t.is_used, t.used_at, t.is_transferred, COALESCE(t.original_user_id, t.user_id),
+			t.created_at,
+			e.name, e.event_date, e.venue, e.city, e.state,
+			COALESCE(tt.name, '')
 		FROM tickets t
 		JOIN events e ON t.event_id = e.id
+		LEFT JOIN ticket_types tt ON t.ticket_type_id = tt.id
 		WHERE t.order_id = $1
 		ORDER BY t.created_at ASC`
 
@@ -103,8 +126,11 @@ func (r *TicketRepository) ListByOrder(ctx context.Context, orderID string) ([]*
 		t := &ticket.Ticket{}
 		ev := &ticket.TicketEvent{}
 		if err := rows.Scan(
-			&t.ID, &t.OrderID, &t.EventID, &t.UserID, &t.Code, &t.IsUsed, &t.UsedAt, &t.CreatedAt,
-			&ev.Name, &ev.EventDate, &ev.Venue,
+			&t.ID, &t.OrderID, &t.EventID, &t.UserID, &t.TicketTypeID, &t.Code,
+			&t.IsUsed, &t.UsedAt, &t.IsTransferred, &t.OriginalUserID,
+			&t.CreatedAt,
+			&ev.Name, &ev.EventDate, &ev.Venue, &ev.City, &ev.State,
+			&t.TicketTypeName,
 		); err != nil {
 			return nil, err
 		}
@@ -112,6 +138,17 @@ func (r *TicketRepository) ListByOrder(ctx context.Context, orderID string) ([]*
 		tickets = append(tickets, t)
 	}
 	return tickets, nil
+}
+
+func (r *TicketRepository) DeleteByOrderID(ctx context.Context, orderID string) (int, error) {
+	result, err := r.pool.Exec(ctx,
+		"DELETE FROM tickets WHERE order_id = $1 AND is_used = false",
+		orderID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return int(result.RowsAffected()), nil
 }
 
 func (r *TicketRepository) MarkUsed(ctx context.Context, id string) error {
