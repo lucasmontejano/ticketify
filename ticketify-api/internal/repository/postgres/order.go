@@ -35,9 +35,12 @@ func (r *OrderRepository) FindByID(ctx context.Context, id string) (*order.Order
 		SELECT o.id, o.user_id, o.event_id, o.ticket_type_id, o.quantity, o.amount, o.currency, o.status,
 			o.mercadopago_id, o.payment_method, o.buyer_ip, o.buyer_user_agent,
 			o.buyer_fingerprint, o.fraud_score, o.is_high_risk, o.created_at, o.updated_at,
-			COALESCE(tt.name, '')
+			COALESCE(tt.name, ''),
+			COALESCE(e.name, ''), COALESCE(e.event_date, o.created_at), COALESCE(e.venue, ''),
+			COALESCE(e.city, ''), COALESCE(e.state, ''), COALESCE(e.image_url, '')
 		FROM orders o
 		LEFT JOIN ticket_types tt ON o.ticket_type_id = tt.id
+		LEFT JOIN events e ON o.event_id = e.id
 		WHERE o.id = $1`
 
 	o := &order.Order{}
@@ -46,6 +49,7 @@ func (r *OrderRepository) FindByID(ctx context.Context, id string) (*order.Order
 		&o.MercadoPagoID, &o.PaymentMethod, &o.BuyerIP, &o.BuyerUserAgent,
 		&o.BuyerFingerprint, &o.FraudScore, &o.IsHighRisk, &o.CreatedAt, &o.UpdatedAt,
 		&o.TicketTypeName,
+		&o.EventName, &o.EventDate, &o.EventVenue, &o.EventCity, &o.EventState, &o.EventImageURL,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -61,9 +65,12 @@ func (r *OrderRepository) ListByUser(ctx context.Context, userID string) ([]*ord
 		SELECT o.id, o.user_id, o.event_id, o.ticket_type_id, o.quantity, o.amount, o.currency, o.status,
 			o.mercadopago_id, o.payment_method, o.buyer_ip, o.buyer_user_agent,
 			o.buyer_fingerprint, o.fraud_score, o.is_high_risk, o.created_at, o.updated_at,
-			COALESCE(tt.name, '')
+			COALESCE(tt.name, ''),
+			COALESCE(e.name, ''), COALESCE(e.event_date, o.created_at), COALESCE(e.venue, ''),
+			COALESCE(e.city, ''), COALESCE(e.state, ''), COALESCE(e.image_url, '')
 		FROM orders o
 		LEFT JOIN ticket_types tt ON o.ticket_type_id = tt.id
+		LEFT JOIN events e ON o.event_id = e.id
 		WHERE o.user_id = $1
 		ORDER BY o.created_at DESC`
 
@@ -81,6 +88,7 @@ func (r *OrderRepository) ListByUser(ctx context.Context, userID string) ([]*ord
 			&o.MercadoPagoID, &o.PaymentMethod, &o.BuyerIP, &o.BuyerUserAgent,
 			&o.BuyerFingerprint, &o.FraudScore, &o.IsHighRisk, &o.CreatedAt, &o.UpdatedAt,
 			&o.TicketTypeName,
+			&o.EventName, &o.EventDate, &o.EventVenue, &o.EventCity, &o.EventState, &o.EventImageURL,
 		); err != nil {
 			return nil, err
 		}
@@ -110,9 +118,12 @@ func (r *OrderRepository) ListStaleProcessing(ctx context.Context, maxChecks int
 		SELECT o.id, o.user_id, o.event_id, o.ticket_type_id, o.quantity, o.amount, o.currency, o.status,
 			o.mercadopago_id, o.payment_method, o.buyer_ip, o.buyer_user_agent,
 			o.buyer_fingerprint, o.fraud_score, o.is_high_risk, o.created_at, o.updated_at,
-			COALESCE(tt.name, '')
+			COALESCE(tt.name, ''),
+			COALESCE(e.name, ''), COALESCE(e.event_date, o.created_at), COALESCE(e.venue, ''),
+			COALESCE(e.city, ''), COALESCE(e.state, ''), COALESCE(e.image_url, '')
 		FROM orders o
 		LEFT JOIN ticket_types tt ON o.ticket_type_id = tt.id
+		LEFT JOIN events e ON o.event_id = e.id
 		WHERE o.status = 'PROCESSING'
 			AND o.created_at < NOW() - INTERVAL '1 minute'
 			AND COALESCE(o.payment_check_count, 0) < $1
@@ -133,6 +144,46 @@ func (r *OrderRepository) ListStaleProcessing(ctx context.Context, maxChecks int
 			&o.MercadoPagoID, &o.PaymentMethod, &o.BuyerIP, &o.BuyerUserAgent,
 			&o.BuyerFingerprint, &o.FraudScore, &o.IsHighRisk, &o.CreatedAt, &o.UpdatedAt,
 			&o.TicketTypeName,
+			&o.EventName, &o.EventDate, &o.EventVenue, &o.EventCity, &o.EventState, &o.EventImageURL,
+		); err != nil {
+			return nil, err
+		}
+		orders = append(orders, o)
+	}
+	return orders, nil
+}
+
+func (r *OrderRepository) ListConfirmedWithPayment(ctx context.Context, limit int) ([]*order.Order, error) {
+	query := `
+		SELECT o.id, o.user_id, o.event_id, o.ticket_type_id, o.quantity, o.amount, o.currency, o.status,
+			o.mercadopago_id, o.payment_method, o.buyer_ip, o.buyer_user_agent,
+			o.buyer_fingerprint, o.fraud_score, o.is_high_risk, o.created_at, o.updated_at,
+			COALESCE(tt.name, ''),
+			COALESCE(e.name, ''), COALESCE(e.event_date, o.created_at), COALESCE(e.venue, ''),
+			COALESCE(e.city, ''), COALESCE(e.state, ''), COALESCE(e.image_url, '')
+		FROM orders o
+		LEFT JOIN ticket_types tt ON o.ticket_type_id = tt.id
+		LEFT JOIN events e ON o.event_id = e.id
+		WHERE o.status = 'CONFIRMED'
+			AND o.mercadopago_id IS NOT NULL
+		ORDER BY o.updated_at DESC
+		LIMIT $1`
+
+	rows, err := r.pool.Query(ctx, query, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var orders []*order.Order
+	for rows.Next() {
+		o := &order.Order{}
+		if err := rows.Scan(
+			&o.ID, &o.UserID, &o.EventID, &o.TicketTypeID, &o.Quantity, &o.Amount, &o.Currency, &o.Status,
+			&o.MercadoPagoID, &o.PaymentMethod, &o.BuyerIP, &o.BuyerUserAgent,
+			&o.BuyerFingerprint, &o.FraudScore, &o.IsHighRisk, &o.CreatedAt, &o.UpdatedAt,
+			&o.TicketTypeName,
+			&o.EventName, &o.EventDate, &o.EventVenue, &o.EventCity, &o.EventState, &o.EventImageURL,
 		); err != nil {
 			return nil, err
 		}

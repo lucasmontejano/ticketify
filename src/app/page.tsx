@@ -19,12 +19,12 @@ export default function HomePage() {
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link href="/events">
-                <Button className="bg-white text-violet-700 hover:bg-gray-100 text-lg px-8 py-3 w-full sm:w-auto">
+                <Button className="bg-white text-violet-700 hover:bg-gray-50 text-lg px-8 py-3 w-full sm:w-auto font-semibold shadow-2xl hover:shadow-2xl transition-all ring-2 ring-white/50">
                   Ver Eventos
                 </Button>
               </Link>
               <Link href="/register">
-                <Button className="bg-violet-700 hover:bg-violet-600 text-white text-lg px-8 py-3 w-full sm:w-auto border border-violet-500">
+                <Button className="bg-amber-500 hover:bg-amber-600 text-white text-lg px-8 py-3 w-full sm:w-auto font-semibold shadow-lg hover:shadow-xl transition-shadow">
                   Criar Conta Grátis
                 </Button>
               </Link>

@@ -100,7 +100,12 @@ func (r *EventRepository) List(ctx context.Context, params event.ListParams) ([]
 		params.PerPage = 12
 	}
 
-	where := []string{"e.is_active = true", "e.event_date > NOW()"}
+	where := []string{"e.is_active = true"}
+	if params.Past {
+		where = append(where, "e.event_date <= NOW()")
+	} else {
+		where = append(where, "e.event_date > NOW()")
+	}
 	args := []interface{}{}
 	argIdx := 1
 
@@ -146,8 +151,13 @@ func (r *EventRepository) List(ctx context.Context, params event.ListParams) ([]
 			FROM ticket_types WHERE event_id = e.id AND is_active = true
 		) agg ON true
 		WHERE %s
-		ORDER BY e.event_date ASC
-		LIMIT $%d OFFSET $%d`, whereClause, argIdx, argIdx+1)
+		ORDER BY e.event_date %s
+		LIMIT $%d OFFSET $%d`, whereClause, func() string {
+		if params.Past {
+			return "DESC"
+		}
+		return "ASC"
+	}(), argIdx, argIdx+1)
 	args = append(args, params.PerPage, offset)
 
 	rows, err := r.pool.Query(ctx, listQuery, args...)

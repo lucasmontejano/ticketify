@@ -199,6 +199,12 @@ export interface Order {
   amount: number;
   status: string;
   created_at: string;
+  event_name?: string;
+  event_date?: string;
+  event_venue?: string;
+  event_city?: string;
+  event_state?: string;
+  event_image_url?: string;
   event?: Event;
 }
 
@@ -360,12 +366,13 @@ export const api = {
   },
 
   events: {
-    list: (params?: { page?: number; category?: string; city?: string; search?: string }) => {
+    list: (params?: { page?: number; category?: string; city?: string; search?: string; past?: boolean }) => {
       const searchParams = new URLSearchParams();
       if (params?.page) searchParams.set('page', String(params.page));
       if (params?.category) searchParams.set('category', params.category);
       if (params?.city) searchParams.set('city', params.city);
       if (params?.search) searchParams.set('search', params.search);
+      if (params?.past) searchParams.set('past', 'true');
       const qs = searchParams.toString();
       return apiRequest<EventListResponse>(`/v1/events${qs ? `?${qs}` : ''}`, { skipAuth: true });
     },

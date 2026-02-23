@@ -88,30 +88,42 @@ func (s *PaymentService) CreatePreference(ctx context.Context, orderID, userID s
 
 // CheckPaymentStatus actively queries MercadoPago for the payment status of an order.
 // Uses search by external_reference when no payment ID is stored yet.
+// Also re-checks CONFIRMED orders to detect refunds/chargebacks.
 func (s *PaymentService) CheckPaymentStatus(ctx context.Context, orderID string) (string, error) {
 	o, err := s.orderRepo.FindByID(ctx, orderID)
 	if err != nil || o == nil {
 		return "", fmt.Errorf("pedido não encontrado")
 	}
 
-	// Already in terminal state (CONFIRMED is not terminal — it can still be refunded)
+	// Truly terminal states — no further changes possible
 	switch o.Status {
 	case "REJECTED", "CANCELLED", "REFUNDED", "CHARGEBACK":
 		return o.Status, nil
 	}
 
-	// Try to find payment in MercadoPago
-	info, err := s.mpClient.SearchPaymentByReference(ctx, orderID)
+	// For PENDING, PROCESSING, and CONFIRMED orders, query MercadoPago for current status.
+	// CONFIRMED orders need re-checking to detect refunds/chargebacks.
+	var info *payment.PaymentInfo
+
+	// Try by stored payment ID first, then search by reference
+	if o.MercadoPagoID != nil && *o.MercadoPagoID != "" {
+		info, err = s.mpClient.GetPayment(ctx, *o.MercadoPagoID)
+	} else {
+		info, err = s.mpClient.SearchPaymentByReference(ctx, orderID)
+	}
+
 	if err != nil {
 		return o.Status, nil // No payment found yet, return current status
 	}
 
-	// Store the payment ID
-	mpID := fmt.Sprintf("%d", info.ID)
-	s.orderRepo.UpdatePaymentInfo(ctx, orderID, mpID, "")
+	// Store the payment ID if we didn't have it
+	if o.MercadoPagoID == nil || *o.MercadoPagoID == "" {
+		mpID := fmt.Sprintf("%d", info.ID)
+		s.orderRepo.UpdatePaymentInfo(ctx, orderID, mpID, "")
+	}
 
-	// Process the status change
-	s.ProcessWebhook(ctx, "payment.created", orderID, info.Status)
+	// Process the status change (idempotency is handled inside ProcessWebhook)
+	s.ProcessWebhook(ctx, "payment.updated", orderID, info.Status)
 
 	// Return the new status
 	updated, err := s.orderRepo.FindByID(ctx, orderID)

@@ -68,4 +68,5 @@ type ListParams struct {
 	Category string
 	City     string
 	Search   string
+	Past     bool
 }

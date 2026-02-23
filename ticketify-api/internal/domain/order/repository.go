@@ -9,5 +9,6 @@ type Repository interface {
 	UpdateStatus(ctx context.Context, id, status string) error
 	UpdatePaymentInfo(ctx context.Context, id, mercadopagoID, paymentMethod string) error
 	ListStaleProcessing(ctx context.Context, maxChecks int) ([]*Order, error)
+	ListConfirmedWithPayment(ctx context.Context, limit int) ([]*Order, error)
 	UpdatePaymentCheckInfo(ctx context.Context, id string) error
 }

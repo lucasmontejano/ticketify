@@ -97,7 +97,7 @@ func main() {
 	// Start payment poller
 	pollerCtx, pollerCancel := context.WithCancel(ctx)
 	defer pollerCancel()
-	poller := service.NewPaymentPoller(mpClient, orderRepo, orderService, 20, 2*time.Minute)
+	poller := service.NewPaymentPoller(mpClient, orderRepo, orderService, userRepo, 20, 2*time.Minute)
 	go poller.Start(pollerCtx)
 
 	// Inicializar upload service

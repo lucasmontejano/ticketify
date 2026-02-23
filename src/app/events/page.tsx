@@ -23,6 +23,7 @@ function EventsPageContent() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [category, setCategory] = useState('');
+  const [showPast, setShowPast] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   const canCreate = user?.role === 'ORGANIZER' || user?.role === 'ADMIN';
@@ -77,7 +78,7 @@ function EventsPageContent() {
     }
   }, [searchParams, canCreate]);
 
-  const fetchEvents = useCallback(async (params: { page: number; category: string; city?: string; search?: string }) => {
+  const fetchEvents = useCallback(async (params: { page: number; category: string; city?: string; search?: string; past?: boolean }) => {
     setIsLoading(true);
     try {
       const data = await api.events.list(params);
@@ -92,14 +93,14 @@ function EventsPageContent() {
 
   useEffect(() => {
     if (!creating) {
-      fetchEvents({ page, category });
+      fetchEvents({ page, category, past: showPast });
     }
-  }, [page, category, fetchEvents, creating]);
+  }, [page, category, showPast, fetchEvents, creating]);
 
   const handleFilterChange = (filters: { category: string; city: string; search: string }) => {
     setCategory(filters.category);
     setPage(1);
-    fetchEvents({ page: 1, ...filters });
+    fetchEvents({ page: 1, ...filters, past: showPast });
   };
 
   const enterCreateMode = () => {
@@ -256,14 +257,30 @@ function EventsPageContent() {
         <div className="container mx-auto px-4 py-8">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-2">Eventos Disponíveis</h1>
-              <p className="text-gray-600 dark:text-gray-400 text-lg">Descubra eventos incríveis acontecendo perto de você</p>
+              <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-2">
+                {showPast ? 'Eventos Anteriores' : 'Eventos Disponíveis'}
+              </h1>
+              <p className="text-gray-600 dark:text-gray-400 text-lg">
+                {showPast ? 'Veja eventos que já aconteceram' : 'Descubra eventos incríveis acontecendo perto de você'}
+              </p>
             </div>
-            {canCreate && (
-              <Button onClick={enterCreateMode} className="text-sm whitespace-nowrap">
-                Criar Evento
-              </Button>
-            )}
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => { setShowPast(!showPast); setPage(1); }}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                  showPast
+                    ? 'bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400'
+                    : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+                }`}
+              >
+                {showPast ? 'Ver Próximos' : 'Ver Anteriores'}
+              </button>
+              {canCreate && (
+                <Button onClick={enterCreateMode} className="text-sm whitespace-nowrap">
+                  Criar Evento
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </div>

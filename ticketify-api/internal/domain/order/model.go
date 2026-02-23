@@ -32,6 +32,12 @@ type Order struct {
 	CreatedAt        time.Time `json:"created_at"`
 	UpdatedAt        time.Time `json:"updated_at"`
 	TicketTypeName   string    `json:"ticket_type_name,omitempty"`
+	EventName        string    `json:"event_name,omitempty"`
+	EventDate        time.Time `json:"event_date,omitempty"`
+	EventVenue       string    `json:"event_venue,omitempty"`
+	EventCity        string    `json:"event_city,omitempty"`
+	EventState       string    `json:"event_state,omitempty"`
+	EventImageURL    string    `json:"event_image_url,omitempty"`
 }
 
 type CreateOrderRequest struct {

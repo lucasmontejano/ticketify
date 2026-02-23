@@ -22,6 +22,33 @@ function formatPrice(price: number): string {
   return price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
+function getSecondaryStatus(order: Order): { label: string; color: string } | null {
+  const eventPassed = order.event_date ? new Date(order.event_date) < new Date() : false;
+
+  if (order.status === 'CONFIRMED' && eventPassed) {
+    return { label: 'Evento realizado', color: 'text-gray-500 dark:text-gray-400' };
+  }
+  if (order.status === 'CONFIRMED' && !eventPassed) {
+    return { label: 'Aguardando evento', color: 'text-green-600 dark:text-green-400' };
+  }
+  if (order.status === 'CANCELLED') {
+    return { label: 'Pedido cancelado', color: 'text-gray-500 dark:text-gray-400' };
+  }
+  if (order.status === 'REJECTED') {
+    return { label: 'Pagamento rejeitado', color: 'text-red-500 dark:text-red-400' };
+  }
+  if (order.status === 'REFUNDED') {
+    return { label: 'Valor reembolsado', color: 'text-purple-500 dark:text-purple-400' };
+  }
+  if (order.status === 'CHARGEBACK') {
+    return { label: 'Ingressos invalidados', color: 'text-red-500 dark:text-red-400' };
+  }
+  if (order.status === 'PENDING' && eventPassed) {
+    return { label: 'Evento já ocorreu', color: 'text-amber-500 dark:text-amber-400' };
+  }
+  return null;
+}
+
 export default function OrderDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -71,7 +98,7 @@ export default function OrderDetailPage() {
     return () => clearInterval(interval);
   }, [order?.id, order?.status, fetchOrder]);
 
-  // Check once for refund/chargeback on CONFIRMED orders
+  // Poll CONFIRMED orders to detect refunds/chargebacks
   useEffect(() => {
     if (!order || order.status !== 'CONFIRMED') return;
     const check = async () => {
@@ -83,6 +110,8 @@ export default function OrderDetailPage() {
       } catch { /* ignore */ }
     };
     check();
+    const interval = setInterval(check, 30000);
+    return () => clearInterval(interval);
   }, [order?.id, order?.status, fetchOrder]);
 
   const handleCancel = async () => {
@@ -132,6 +161,7 @@ export default function OrderDetailPage() {
   }
 
   const status = statusLabels[order.status] || { label: order.status, color: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-400' };
+  const secondary = getSecondaryStatus(order);
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
@@ -143,12 +173,51 @@ export default function OrderDetailPage() {
 
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-6">Detalhes do Pedido</h1>
 
+          {/* Event info */}
+          {order.event_name && (
+            <Card className="mb-6">
+              <div className="flex gap-4">
+                {order.event_image_url ? (
+                  <div className="flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden">
+                    <img src={order.event_image_url} alt={order.event_name} className="w-full h-full object-cover" />
+                  </div>
+                ) : (
+                  <div className="flex-shrink-0 w-16 h-16 rounded-lg bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center">
+                    <span className="text-2xl">🎫</span>
+                  </div>
+                )}
+                <div>
+                  <Link href={`/events/${order.event_id}`} className="font-bold text-lg text-violet-600 dark:text-violet-400 hover:underline">
+                    {order.event_name}
+                  </Link>
+                  {order.event_date && (
+                    <p className="text-sm text-gray-600 dark:text-gray-300">
+                      {new Date(order.event_date).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  )}
+                  {(order.event_venue || order.event_city) && (
+                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                      {[order.event_venue, order.event_city, order.event_state].filter(Boolean).join(', ')}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </Card>
+          )}
+
           <Card className="mb-6">
             <div className="flex items-center justify-between mb-4">
               <p className="text-sm text-gray-500 dark:text-gray-400">Pedido #{order.id.slice(0, 8)}</p>
-              <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${status.color}`}>
-                {status.label}
-              </span>
+              <div className="text-right">
+                <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${status.color}`}>
+                  {status.label}
+                </span>
+                {secondary && (
+                  <p className={`text-xs mt-1 ${secondary.color}`}>
+                    {secondary.label}
+                  </p>
+                )}
+              </div>
             </div>
 
             <div className="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-4">

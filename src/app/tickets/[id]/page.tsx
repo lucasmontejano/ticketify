@@ -70,6 +70,25 @@ export default function TicketDetailPage() {
             ← Voltar para Meus Ingressos
           </Link>
 
+          {/* Event info */}
+          {ticket.event?.name && (
+            <Card className="mb-4">
+              <Link href={`/events/${ticket.event_id}`} className="font-bold text-lg text-violet-600 dark:text-violet-400 hover:underline">
+                {ticket.event.name}
+              </Link>
+              {ticket.event.event_date && (
+                <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
+                  {new Date(ticket.event.event_date).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                </p>
+              )}
+              {(ticket.event.venue || ticket.event.city) && (
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  {[ticket.event.venue, ticket.event.city, ticket.event.state].filter(Boolean).join(', ')}
+                </p>
+              )}
+            </Card>
+          )}
+
           <Card className="text-center">
             <div className="mb-6">
               <div className={`inline-block px-4 py-2 rounded-full text-sm font-medium ${ticketStatus.color}`}>

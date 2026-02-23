@@ -37,6 +37,7 @@ func (h *EventHandler) ListEvents(c *gin.Context) {
 		Category: c.Query("category"),
 		City:     c.Query("city"),
 		Search:   c.Query("search"),
+		Past:     c.Query("past") == "true",
 	}
 
 	events, total, err := h.eventRepo.List(c.Request.Context(), params)
