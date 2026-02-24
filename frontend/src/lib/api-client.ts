@@ -49,7 +49,7 @@ async function apiRequest<T>(
     },
   });
 
-  if (response.status === 401) {
+  if (response.status === 401 && !options?.skipAuth) {
     handleUnauthorized();
     throw new APIError(401, { error: 'Sessão expirada' });
   }

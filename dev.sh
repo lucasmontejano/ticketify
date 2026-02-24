@@ -13,6 +13,7 @@
 #   test     - Run all tests (backend + frontend)
 #   build    - Build both backend and frontend
 #   status   - Show running services
+#   seed     - Seed database with sample data (users, events, orders, tickets)
 #   pay      - Simulate payment for an order: ./dev.sh pay <order_id> [status]
 #              status: approved/confirmed (default), rejected, pending, refunded, charged_back
 
@@ -144,6 +145,11 @@ cmd_pay() {
   fi
 }
 
+cmd_seed() {
+  info "Seeding database..."
+  bash "$PROJECT_DIR/seed.sh"
+}
+
 cmd_status() {
   echo ""
   info "Service Status:"
@@ -173,9 +179,10 @@ case "$COMMAND" in
   build)    cmd_build ;;
   status)   cmd_status ;;
   pay)      cmd_pay "$2" "$3" ;;
+  seed)     cmd_seed ;;
   *)
     error "Unknown command: $COMMAND"
-    echo "Usage: ./dev.sh [start|stop|restart|db|migrate|backend|frontend|test|build|status|pay]"
+    echo "Usage: ./dev.sh [start|stop|restart|db|migrate|backend|frontend|test|build|status|seed|pay]"
     exit 1
     ;;
 esac

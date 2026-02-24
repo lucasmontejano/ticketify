@@ -134,16 +134,28 @@ export default function OrderDetailPage() {
     }
   };
 
+  const [isPaymentLoading, setIsPaymentLoading] = useState(false);
   const handlePayment = async () => {
     if (!order) return;
+    setIsPaymentLoading(true);
     try {
       const data = await api.payments.createPreference(order.id);
-      // Open MercadoPago in a new tab
-      window.open(data.init_point, '_blank');
-      // Redirect current page to orders list so user can check status
-      router.push('/orders');
+      // Open MercadoPago in a popup window (steals focus)
+      const width = 800;
+      const height = 700;
+      const left = window.screenX + (window.outerWidth - width) / 2;
+      const top = window.screenY + (window.outerHeight - height) / 2;
+      window.open(
+        data.init_point,
+        'mercadopago',
+        `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,resizable=yes`
+      );
+      // Refresh order to show updated status
+      fetchOrder();
     } catch (err) {
       setError(err instanceof APIError ? err.message : 'Erro ao processar pagamento.');
+    } finally {
+      setIsPaymentLoading(false);
     }
   };
 
@@ -261,10 +273,15 @@ export default function OrderDetailPage() {
             </div>
           )}
 
-          {order.status === 'PENDING' && (
+          {(order.status === 'PENDING' || order.status === 'PROCESSING') && (
             <div className="space-y-3 mb-6">
-              <Button className="w-full py-3 text-lg" onClick={handlePayment}>
-                Pagar com Mercado Pago
+              {order.status === 'PROCESSING' && (
+                <div className="bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-400 px-4 py-3 rounded text-sm">
+                  Pagamento em processamento. Se a janela de pagamento foi fechada, clique abaixo para abrir novamente.
+                </div>
+              )}
+              <Button className="w-full py-3 text-lg" onClick={handlePayment} disabled={isPaymentLoading}>
+                {isPaymentLoading ? 'Abrindo...' : 'Pagar com Mercado Pago'}
               </Button>
               <Button
                 variant="danger"

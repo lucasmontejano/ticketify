@@ -49,7 +49,7 @@ func (s *PaymentService) CreatePreference(ctx context.Context, orderID, userID s
 	if o.UserID != userID {
 		return nil, fmt.Errorf("pedido não pertence ao usuário")
 	}
-	if o.Status != order.StatusPending {
+	if o.Status != order.StatusPending && o.Status != order.StatusProcessing {
 		return nil, fmt.Errorf("pedido não está pendente")
 	}
 
@@ -81,9 +81,11 @@ func (s *PaymentService) CreatePreference(ctx context.Context, orderID, userID s
 		return nil, err
 	}
 
-	// Update order status
-	if err := s.orderRepo.UpdateStatus(ctx, orderID, order.StatusProcessing); err != nil {
-		return nil, fmt.Errorf("erro ao atualizar status do pedido: %w", err)
+	// Update order status (only if still pending)
+	if o.Status == order.StatusPending {
+		if err := s.orderRepo.UpdateStatus(ctx, orderID, order.StatusProcessing); err != nil {
+			return nil, fmt.Errorf("erro ao atualizar status do pedido: %w", err)
+		}
 	}
 
 	return pref, nil
