@@ -173,8 +173,8 @@ export default function HomePage() {
                 <div className="text-amber-400 text-2xl">⭐⭐⭐⭐⭐</div>
               </div>
               <p className="text-gray-600 dark:text-gray-400 mb-4">
-                "Plataforma incrível! Consegui vender todos os ingressos do meu
-                evento em menos de uma semana. Interface simples e intuitiva."
+                &ldquo;Plataforma incrível! Consegui vender todos os ingressos do meu
+                evento em menos de uma semana. Interface simples e intuitiva.&rdquo;
               </p>
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-violet-600 rounded-full flex items-center justify-center text-white font-bold">
@@ -192,8 +192,8 @@ export default function HomePage() {
                 <div className="text-amber-400 text-2xl">⭐⭐⭐⭐⭐</div>
               </div>
               <p className="text-gray-600 dark:text-gray-400 mb-4">
-                "Uso o Ticketify para todos os meus shows. O sistema de
-                validação na entrada é muito prático e evita problemas."
+                &ldquo;Uso o Ticketify para todos os meus shows. O sistema de
+                validação na entrada é muito prático e evita problemas.&rdquo;
               </p>
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-indigo-600 rounded-full flex items-center justify-center text-white font-bold">
@@ -211,8 +211,8 @@ export default function HomePage() {
                 <div className="text-amber-400 text-2xl">⭐⭐⭐⭐⭐</div>
               </div>
               <p className="text-gray-600 dark:text-gray-400 mb-4">
-                "Comprar ingressos nunca foi tão fácil! Recebo tudo por email
-                e o QR Code funciona perfeitamente na entrada."
+                &ldquo;Comprar ingressos nunca foi tão fácil! Recebo tudo por email
+                e o QR Code funciona perfeitamente na entrada.&rdquo;
               </p>
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-amber-500 rounded-full flex items-center justify-center text-white font-bold">

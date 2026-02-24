@@ -10,13 +10,10 @@ import { api } from '@/lib/api-client';
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
   const token = searchParams.get('token');
-  const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
+  const [status, setStatus] = useState<'loading' | 'success' | 'error'>(token ? 'loading' : 'error');
 
   useEffect(() => {
-    if (!token) {
-      setStatus('error');
-      return;
-    }
+    if (!token) return;
     api.auth.verifyEmail(token)
       .then(() => setStatus('success'))
       .catch(() => setStatus('error'));

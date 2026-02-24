@@ -86,12 +86,13 @@ export default function OrderDetailPage() {
   const pollStartRef = useRef<number>(0);
   useEffect(() => {
     if (!order || order.status !== 'PROCESSING') return;
+    const currentOrder = order;
     pollStartRef.current = Date.now();
     let timeoutId: ReturnType<typeof setTimeout>;
     const poll = async () => {
       try {
         // Lightweight status check — no full order JOIN
-        const res = await api.orders.getStatus(order.id);
+        const res = await api.orders.getStatus(currentOrder.id);
         if (res.status !== 'PROCESSING') {
           // Status changed — full fetch to get tickets, event info, etc.
           await fetchOrder();
@@ -105,20 +106,23 @@ export default function OrderDetailPage() {
     };
     timeoutId = setTimeout(poll, 3000);
     return () => clearTimeout(timeoutId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [order?.id, order?.status, fetchOrder]);
 
   // Check CONFIRMED orders once to detect refunds/chargebacks
   useEffect(() => {
     if (!order || order.status !== 'CONFIRMED') return;
+    const currentOrder = order;
     const check = async () => {
       try {
-        const res = await api.orders.getStatus(order.id);
+        const res = await api.orders.getStatus(currentOrder.id);
         if (res.status !== 'CONFIRMED') {
           fetchOrder();
         }
       } catch { /* ignore */ }
     };
     check();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [order?.id, order?.status, fetchOrder]);
 
   const handleCancel = async () => {

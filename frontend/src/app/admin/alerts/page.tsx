@@ -10,11 +10,17 @@ export default function AdminAlertsPage() {
   const [filter, setFilter] = useState<'all' | 'unread'>('unread');
 
   useEffect(() => {
-    setIsLoading(true);
-    api.admin.getAlerts({ acknowledged: filter === 'unread' ? 'false' : undefined })
-      .then(res => setAlerts(res.alerts || []))
-      .catch(() => {})
-      .finally(() => setIsLoading(false));
+    let cancelled = false;
+    const fetchAlerts = async () => {
+      try {
+        const res = await api.admin.getAlerts({ acknowledged: filter === 'unread' ? 'false' : undefined });
+        if (!cancelled) setAlerts(res.alerts || []);
+      } catch { /* ignore */ } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+    fetchAlerts();
+    return () => { cancelled = true; };
   }, [filter]);
 
   async function handleAcknowledge(id: string) {
