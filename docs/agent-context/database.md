@@ -11,7 +11,7 @@
 - **Database:** `ticketify_dev`
 - **Credentials:** `postgres` / `postgres`
 - **Driver:** pgx/v5 (Go) via `pgxpool`
-- **Migrations:** golang-migrate, SQL files in `ticketify-api/migrations/`
+- **Migrations:** golang-migrate, SQL files in `backend/migrations/`
 - **Redis:** 7 (Alpine), port 6379 — used for rate limiting + JWT blacklist, not for DB caching
 
 ---

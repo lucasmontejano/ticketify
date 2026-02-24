@@ -20,7 +20,7 @@
 ## Directory Structure
 
 ```
-ticketify-api/
+backend/
 ├── cmd/server/main.go              # Entry point, router, CORS, dependency injection
 ├── .env                            # Environment variables
 ├── .air.toml                       # Air hot-reload config

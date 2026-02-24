@@ -19,7 +19,7 @@
 set -e
 
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
-API_DIR="$PROJECT_DIR/ticketify-api"
+API_DIR="$PROJECT_DIR/backend"
 DB_URL="postgres://postgres:postgres@localhost:5433/ticketify_dev?sslmode=disable"
 
 RED='\033[0;31m'
@@ -52,7 +52,7 @@ cmd_backend() {
 
 cmd_frontend() {
   info "Starting Next.js frontend on :3000..."
-  cd "$PROJECT_DIR" && npm run dev
+  cd "$PROJECT_DIR/frontend" && npm run dev
 }
 
 cmd_start() {
@@ -65,7 +65,7 @@ cmd_start() {
 
   sleep 3
   info "Starting frontend..."
-  cd "$PROJECT_DIR" && npm run dev &
+  cd "$PROJECT_DIR/frontend" && npm run dev &
   FRONTEND_PID=$!
 
   info "============================================"
@@ -101,7 +101,7 @@ cmd_test() {
   info "Running backend tests..."
   cd "$API_DIR" && go test ./... -v 2>&1 || true
   info "Running frontend tests..."
-  cd "$PROJECT_DIR" && npx vitest run 2>&1 || true
+  cd "$PROJECT_DIR/frontend" && npx vitest run 2>&1 || true
   info "Tests complete."
 }
 
@@ -109,7 +109,7 @@ cmd_build() {
   info "Building backend..."
   cd "$API_DIR" && go build ./cmd/server
   info "Building frontend..."
-  cd "$PROJECT_DIR" && npm run build
+  cd "$PROJECT_DIR/frontend" && npm run build
   info "Build complete."
 }
 

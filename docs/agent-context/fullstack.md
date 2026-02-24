@@ -6,8 +6,8 @@
 
 ## Architecture Overview
 
-- **Frontend (root `/`):** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 — port 3000
-- **Backend (`/ticketify-api/`):** Go (Gin), PostgreSQL 16 (raw SQL via pgx), Redis 7 — port 8080
+- **Frontend (`/frontend/`):** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 — port 3000
+- **Backend (`/backend/`):** Go (Gin), PostgreSQL 16 (raw SQL via pgx), Redis 7 — port 8080
 - **Payments:** MercadoPago SDK
 - **Auth:** JWT (HS256, 24h expiry)
 - **Docker:** PostgreSQL on host port **5433**, Redis on 6379
@@ -19,7 +19,7 @@
 ### Structure
 
 ```
-src/
+frontend/src/
 ├── app/                          # Next.js App Router
 │   ├── layout.tsx                # Root layout (AuthProvider, Navbar, Footer)
 │   ├── page.tsx                  # Landing page
@@ -111,7 +111,7 @@ src/
 ### Structure
 
 ```
-ticketify-api/
+backend/
 ├── cmd/server/main.go              # Entry point, router, CORS, DI
 ├── internal/
 │   ├── config/config.go            # Config struct + Load()
@@ -274,10 +274,10 @@ event_category: SHOW, TEATRO, ESPORTES, FESTAS, CONFERENCIA, WORKSHOP, OUTRO
 
 ## Environment Variables
 
-### Frontend (.env.local)
+### Frontend (frontend/.env.local)
 - `NEXT_PUBLIC_API_URL` — default `http://localhost:8080`
 
-### Backend (ticketify-api/.env)
+### Backend (backend/.env)
 - `DATABASE_URL` — **required** (use port 5433)
 - `JWT_SECRET` — **required**
 - `REDIS_URL` — default `redis://localhost:6379`

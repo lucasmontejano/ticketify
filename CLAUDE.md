@@ -6,17 +6,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Ticketify is a Brazilian online ticket sales platform (pt-BR locale) with a **separated frontend/backend architecture**:
 
-- **Frontend (root `/`):** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4
-- **Backend (`/ticketify-api/`):** Go (Gin framework), PostgreSQL (raw SQL via sqlc), Redis, MercadoPago payments
+- **Frontend (`/frontend/`):** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4
+- **Backend (`/backend/`):** Go (Gin framework), PostgreSQL (raw SQL via sqlc), Redis, MercadoPago payments
 
 ## Commands
 
-### Frontend (root directory)
+### Frontend (`frontend/`)
 - `npm run dev` — Start Next.js dev server (port 3000)
 - `npm run build` — Production build
 - `npm run lint` — ESLint
 
-### Backend (`ticketify-api/`)
+### Backend (`backend/`)
 - `air` — Start Go dev server with hot reload (port 8080)
 - `go run ./cmd/server` — Start Go server directly
 - `go build ./cmd/server` — Build binary
@@ -28,24 +28,24 @@ Ticketify is a Brazilian online ticket sales platform (pt-BR locale) with a **se
 ## Architecture
 
 ### Frontend (Next.js)
-- **App Router** with `src/` directory. Path alias `@/*` maps to `./src/*`.
-- `src/app/(auth)/` — Login and register pages
-- `src/app/events/` — Event browsing
-- `src/components/` — Reusable UI components (Button, Card, Input, Navbar, Footer)
-- `src/components/forms/` — LoginForm, RegisterForm (call Go API via `NEXT_PUBLIC_API_URL`)
-- `src/lib/api-client.ts` — Typed HTTP client for Go API communication
-- `src/lib/utils.ts` — Client-side validation (CPF, email, password)
+- **App Router** with `frontend/src/` directory. Path alias `@/*` maps to `./src/*`.
+- `frontend/src/app/(auth)/` — Login and register pages
+- `frontend/src/app/events/` — Event browsing
+- `frontend/src/components/` — Reusable UI components (Button, Card, Input, Navbar, Footer)
+- `frontend/src/components/forms/` — LoginForm, RegisterForm (call Go API via `NEXT_PUBLIC_API_URL`)
+- `frontend/src/lib/api-client.ts` — Typed HTTP client for Go API communication
+- `frontend/src/lib/utils.ts` — Client-side validation (CPF, email, password)
 
 ### Backend (Go)
-- `cmd/server/main.go` — Entry point, Gin router setup, CORS config
-- `internal/domain/` — Domain models (user, event, order, ticket)
-- `internal/handler/` — HTTP handlers
-- `internal/repository/postgres/` — Database queries
-- `internal/repository/redis/` — Redis cache/rate limiting
-- `internal/middleware/` — Auth, fraud-check, rate-limit middleware
-- `internal/fraud/` — Fraud detection logic
-- `internal/payment/` — MercadoPago integration
-- `migrations/` — SQL migration files (golang-migrate)
+- `backend/cmd/server/main.go` — Entry point, Gin router setup, CORS config
+- `backend/internal/domain/` — Domain models (user, event, order, ticket)
+- `backend/internal/handler/` — HTTP handlers
+- `backend/internal/repository/postgres/` — Database queries
+- `backend/internal/repository/redis/` — Redis cache/rate limiting
+- `backend/internal/middleware/` — Auth, fraud-check, rate-limit middleware
+- `backend/internal/fraud/` — Fraud detection logic
+- `backend/internal/payment/` — MercadoPago integration
+- `backend/migrations/` — SQL migration files (golang-migrate)
 
 ### Key integrations
 - **Payments:** MercadoPago (Go SDK)
