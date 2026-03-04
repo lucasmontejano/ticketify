@@ -7,6 +7,7 @@ import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import { api, APIError } from '@/lib/api-client';
+import { isValidPassword } from '@/lib/utils';
 
 function ResetPasswordContent() {
   const searchParams = useSearchParams();
@@ -20,6 +21,11 @@ function ResetPasswordContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    if (!isValidPassword(password)) {
+      setError('Senha deve ter no mínimo 8 caracteres, incluindo maiúscula, minúscula e número.');
+      return;
+    }
 
     if (password !== confirmPassword) {
       setError('As senhas não coincidem.');

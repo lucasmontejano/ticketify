@@ -7,6 +7,7 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Link from 'next/link';
 import { api, APIError } from '@/lib/api-client';
+import { isValidPassword } from '@/lib/utils';
 import { QRCodeSVG } from 'qrcode.react';
 
 function EmailVerificationBanner() {
@@ -102,6 +103,11 @@ function ChangePasswordSection() {
     e.preventDefault();
     setError('');
     setSuccess('');
+
+    if (!isValidPassword(newPassword)) {
+      setError('Senha deve ter no mínimo 8 caracteres, incluindo maiúscula, minúscula e número.');
+      return;
+    }
 
     if (newPassword !== confirmPassword) {
       setError('As senhas não coincidem.');

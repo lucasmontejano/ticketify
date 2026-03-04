@@ -9,19 +9,39 @@ const categoryColors: Record<string, { text: string; bg: string }> = {
   TEATRO: { text: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-900/30' },
   ESPORTES: { text: 'text-green-600 dark:text-green-400', bg: 'bg-green-50 dark:bg-green-900/30' },
   FESTAS: { text: 'text-pink-600 dark:text-pink-400', bg: 'bg-pink-50 dark:bg-pink-900/30' },
+  STAND_UP: { text: 'text-yellow-600 dark:text-yellow-400', bg: 'bg-yellow-50 dark:bg-yellow-900/30' },
+  FESTIVAL: { text: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-900/30' },
   CONFERENCIA: { text: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-900/30' },
   WORKSHOP: { text: 'text-teal-600 dark:text-teal-400', bg: 'bg-teal-50 dark:bg-teal-900/30' },
+  PALESTRA: { text: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-900/30' },
+  CURSO: { text: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-50 dark:bg-indigo-900/30' },
+  INFANTIL: { text: 'text-rose-600 dark:text-rose-400', bg: 'bg-rose-50 dark:bg-rose-900/30' },
+  GASTRONOMIA: { text: 'text-red-600 dark:text-red-400', bg: 'bg-red-50 dark:bg-red-900/30' },
+  EXPOSICAO: { text: 'text-cyan-600 dark:text-cyan-400', bg: 'bg-cyan-50 dark:bg-cyan-900/30' },
+  RELIGIOSO: { text: 'text-slate-600 dark:text-slate-400', bg: 'bg-slate-50 dark:bg-slate-900/30' },
+  CARNAVAL: { text: 'text-fuchsia-600 dark:text-fuchsia-400', bg: 'bg-fuchsia-50 dark:bg-fuchsia-900/30' },
+  BALADA: { text: 'text-pink-600 dark:text-pink-400', bg: 'bg-pink-50 dark:bg-pink-900/30' },
   OUTRO: { text: 'text-gray-600 dark:text-gray-400', bg: 'bg-gray-50 dark:bg-gray-800' },
 };
 
 const categoryLabels: Record<string, string> = {
-  SHOW: 'Show',
+  SHOW: 'Shows e Música',
   TEATRO: 'Teatro',
   ESPORTES: 'Esportes',
-  FESTAS: 'Festas',
-  CONFERENCIA: 'Conferência',
-  WORKSHOP: 'Workshop',
-  OUTRO: 'Outro',
+  FESTAS: 'Festas e Baladas',
+  STAND_UP: 'Stand-Up Comedy',
+  FESTIVAL: 'Festivais',
+  CONFERENCIA: 'Conferências',
+  WORKSHOP: 'Workshops',
+  PALESTRA: 'Palestras',
+  CURSO: 'Cursos',
+  INFANTIL: 'Infantil',
+  GASTRONOMIA: 'Gastronomia',
+  EXPOSICAO: 'Exposições e Arte',
+  RELIGIOSO: 'Religioso',
+  CARNAVAL: 'Carnaval',
+  BALADA: 'Balada',
+  OUTRO: 'Outros',
 };
 
 const gradients = [
@@ -55,7 +75,7 @@ export default function EventCard({ event, index = 0 }: { event: Event; index?: 
 
   return (
     <Link href={`/events/${event.id}`}>
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-md dark:shadow-gray-950/40 overflow-hidden hover:shadow-lg transition-shadow cursor-pointer">
+      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md dark:shadow-gray-950/40 overflow-hidden hover:shadow-lg dark:hover:shadow-gray-900/60 transition-shadow cursor-pointer border border-transparent dark:border-gray-700/50">
         {event.image_url ? (
           <img src={event.image_url} alt={event.name} className="h-48 w-full object-cover" />
         ) : (

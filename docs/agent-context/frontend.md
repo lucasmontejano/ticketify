@@ -43,6 +43,7 @@ src/
 │   │   ├── failure/page.tsx      # MercadoPago failure callback
 │   │   └── pending/page.tsx      # MercadoPago pending callback
 │   ├── profile/page.tsx          # User profile
+│   ├── become-organizer/page.tsx # Organizer application form (BUYER only)
 │   ├── dashboard/
 │   │   ├── layout.tsx            # Sidebar navigation
 │   │   ├── page.tsx              # Organizer overview (events + revenue)
@@ -55,6 +56,7 @@ src/
 │       │   └── [id]/page.tsx     # User detail + block/unblock
 │       ├── orders/page.tsx       # All orders with fraud scores
 │       ├── fraud/page.tsx        # Fraud logs
+│       ├── organizer-applications/page.tsx  # Review organizer applications
 │       └── alerts/page.tsx       # Alert management
 ├── components/
 │   ├── ui/
@@ -108,7 +110,9 @@ src/
 | `/admin/users/:id` | Yes | ADMIN | User detail + block |
 | `/admin/orders` | Yes | ADMIN | Orders + fraud scores |
 | `/admin/fraud` | Yes | ADMIN | Fraud logs |
+| `/admin/organizer-applications` | Yes | ADMIN | Review organizer applications |
 | `/admin/alerts` | Yes | ADMIN | Alert management |
+| `/become-organizer` | Yes | BUYER | Submit organizer application |
 
 ---
 
@@ -158,6 +162,9 @@ api.dashboard.eventStats(eventId) → stats
 api.dashboard.attendees(eventId) → Attendee[]
 api.dashboard.revenue() → revenue
 
+api.organizerApplications.submit(data) → { application, message }
+api.organizerApplications.getMine() → { application }
+
 api.admin.listUsers(params?) → AdminUser[]
 api.admin.getUser(id) → AdminUser
 api.admin.blockUser(id, data: { reason })
@@ -168,6 +175,9 @@ api.admin.orders(params?) → AdminOrder[]
 api.admin.alerts(params?) → Alert[]
 api.admin.acknowledgeAlert(id)
 api.admin.unacknowledgedCount() → { count }
+api.admin.listOrganizerApplications(params?) → { applications, total }
+api.admin.approveApplication(id) → { message }
+api.admin.rejectApplication(id, reason) → { message }
 ```
 
 ---
@@ -218,6 +228,16 @@ interface Alert {
   id: string; type: string; severity: string;
   title: string; message: string; metadata: object;
   acknowledged: boolean; created_at: string;
+}
+
+interface OrganizerApplication {
+  id: string; user_id: string; phone: string; description: string;
+  social_media_url?: string; website_url?: string;
+  city: string; state: string; categories: string[];
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  rejection_reason?: string; reviewed_by?: string; reviewed_at?: string;
+  created_at: string; updated_at: string;
+  user_name?: string; user_email?: string;
 }
 
 interface Attendee {

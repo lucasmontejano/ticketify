@@ -26,6 +26,7 @@ type Config struct {
 	AWSS3Bucket               string
 	AWSS3Region               string
 	AWSS3Endpoint             string
+	TurnstileSecretKey        string
 }
 
 func Load() (*Config, error) {
@@ -49,6 +50,7 @@ func Load() (*Config, error) {
 		AWSS3Bucket:               os.Getenv("AWS_S3_BUCKET"),
 		AWSS3Region:               getEnv("AWS_S3_REGION", "us-east-1"),
 		AWSS3Endpoint:             os.Getenv("AWS_S3_ENDPOINT"),
+		TurnstileSecretKey:        os.Getenv("TURNSTILE_SECRET_KEY"),
 	}
 
 	if cfg.DatabaseURL == "" {

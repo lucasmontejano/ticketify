@@ -1,0 +1,6 @@
+-- PostgreSQL does not support removing values from an enum type.
+-- To fully reverse this migration, you would need to:
+-- 1. Create a new enum type without the added values
+-- 2. Migrate all columns using the old type
+-- 3. Drop the old type and rename the new one
+-- This is intentionally left as a no-op for safety.

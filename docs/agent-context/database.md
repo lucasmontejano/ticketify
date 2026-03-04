@@ -63,6 +63,8 @@ CREATE TYPE user_role AS ENUM ('BUYER', 'ORGANIZER', 'ADMIN');
 CREATE TYPE event_category AS ENUM (
   'SHOW', 'TEATRO', 'ESPORTES', 'FESTAS', 'CONFERENCIA', 'WORKSHOP', 'OUTRO'
 );
+
+CREATE TYPE application_status AS ENUM ('PENDING', 'APPROVED', 'REJECTED');
 ```
 
 ---
@@ -324,6 +326,40 @@ CREATE TABLE alerts (
 
 ---
 
+### organizer_applications
+
+```sql
+CREATE TABLE organizer_applications (
+  id               UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id          UUID NOT NULL REFERENCES users(id) UNIQUE,
+  phone            VARCHAR(20) NOT NULL,
+  description      TEXT NOT NULL,
+  social_media_url VARCHAR(500),
+  website_url      VARCHAR(500),
+  city             VARCHAR(255) NOT NULL,
+  state            VARCHAR(2) NOT NULL,
+  categories       TEXT[] NOT NULL,
+  status           application_status DEFAULT 'PENDING',
+  rejection_reason TEXT,
+  reviewed_by      UUID REFERENCES users(id),
+  reviewed_at      TIMESTAMPTZ,
+  created_at       TIMESTAMPTZ DEFAULT NOW(),
+  updated_at       TIMESTAMPTZ DEFAULT NOW()
+);
+```
+
+**Indexes:**
+- `idx_organizer_applications_user_id` ON organizer_applications(user_id)
+- `idx_organizer_applications_status` ON organizer_applications(status)
+
+**Notes:**
+- One application per user (UNIQUE on user_id). Rejected applications are deleted on resubmission.
+- On approval, the handler also promotes the user's role to ORGANIZER (`UPDATE users SET role = 'ORGANIZER'`).
+- `categories` is a PostgreSQL TEXT array storing event categories the applicant intends to organize.
+- `status` requires `::application_status` cast in SQL queries.
+
+---
+
 ## Migration Files
 
 | File | Description |
@@ -335,6 +371,8 @@ CREATE TABLE alerts (
 | 000005_add_order_quantity | quantity column to orders |
 | 000006_device_fingerprints | device_fingerprints table |
 | 000007_alerts | alerts table |
+| 000008–000016 | Various enhancements (ticket types, transfers, waitlists, audit logs, etc.) |
+| 000017_organizer_applications | organizer_applications table + application_status enum |
 
 ### Migration Commands
 

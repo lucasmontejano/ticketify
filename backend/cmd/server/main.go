@@ -76,13 +76,14 @@ func main() {
 	ticketRepo := postgres.NewTicketRepository(pool)
 	ticketTypeRepo := postgres.NewTicketTypeRepository(pool)
 	transferRepo := postgres.NewTransferRepository(pool)
+	applicationRepo := postgres.NewApplicationRepository(pool)
 	rateLimiter := redisRepo.NewRateLimiter(rdb)
 
 	// Inicializar serviços
 	fraudScorer := fraud.NewAuthScorer(userRepo, pool)
 	orderService := service.NewOrderService(orderRepo, ticketRepo, eventRepo, ticketTypeRepo)
 	mpClient := payment.NewMercadoPagoClient(cfg.MercadoPagoAccessToken)
-	paymentService := service.NewPaymentService(mpClient, orderRepo, orderService, userRepo, ticketTypeRepo, cfg.FrontendURL)
+	paymentService := service.NewPaymentService(mpClient, orderRepo, orderService, userRepo, ticketTypeRepo, fraudScorer, cfg.FrontendURL)
 	transferService := service.NewTransferService(transferRepo, ticketRepo, userRepo)
 	pdfService := service.NewPDFService()
 	emailService := service.NewEmailService(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUsername, cfg.SMTPPassword, cfg.SMTPFrom)
@@ -98,7 +99,7 @@ func main() {
 	// Start payment poller
 	pollerCtx, pollerCancel := context.WithCancel(ctx)
 	defer pollerCancel()
-	poller := service.NewPaymentPoller(mpClient, orderRepo, orderService, userRepo, 20, 2*time.Minute)
+	poller := service.NewPaymentPoller(mpClient, orderRepo, orderService, userRepo, fraudScorer, 20, 2*time.Minute)
 	go poller.Start(pollerCtx)
 
 	// Inicializar upload service
@@ -113,11 +114,12 @@ func main() {
 
 	// Inicializar handlers
 	authHandler := handler.NewAuthHandler(userRepo, fraudScorer, cfg.JWTSecret, cfg.BcryptCost, rdb)
-	eventHandler := handler.NewEventHandler(eventRepo, ticketTypeRepo)
+	eventHandler := handler.NewEventHandler(eventRepo, ticketTypeRepo, cfg.TurnstileSecretKey)
 	orderHandler := handler.NewOrderHandler(orderRepo, orderService)
 	ticketHandler := handler.NewTicketHandler(ticketRepo, transferService, pdfService, userRepo)
 	paymentHandler := handler.NewPaymentHandler(paymentService, webhookRetryService, cfg.MercadoPagoWebhookSecret)
 	adminHandler := handler.NewAdminHandler(pool)
+	applicationHandler := handler.NewApplicationHandler(applicationRepo, pool)
 	dashboardHandler := handler.NewDashboardHandler(pool)
 	alertHandler := handler.NewAlertHandler(pool)
 	waitlistHandler := handler.NewWaitlistHandler(waitlistService)
@@ -248,6 +250,14 @@ func main() {
 			waitlist.GET("/:id/waitlist/position", waitlistHandler.GetWaitlistPosition)
 		}
 
+		// Organizer Applications (authenticated)
+		orgApps := v1.Group("/organizer-applications")
+		orgApps.Use(middleware.AuthRequired(cfg.JWTSecret, rdb))
+		{
+			orgApps.POST("", applicationHandler.SubmitApplication)
+			orgApps.GET("/me", applicationHandler.GetMyApplication)
+		}
+
 		// Dashboard (organizer)
 		dashboard := v1.Group("/dashboard")
 		dashboard.Use(middleware.AuthRequired(cfg.JWTSecret, rdb))
@@ -277,6 +287,9 @@ func main() {
 			admin.POST("/alerts/:id/acknowledge", alertHandler.AcknowledgeAlert)
 			admin.GET("/alerts/count", alertHandler.GetUnacknowledgedCount)
 			admin.GET("/audit-logs", adminHandler.ListAuditLogs)
+			admin.GET("/organizer-applications", applicationHandler.ListApplications)
+			admin.PUT("/organizer-applications/:id/approve", applicationHandler.ApproveApplication)
+			admin.PUT("/organizer-applications/:id/reject", applicationHandler.RejectApplication)
 		}
 
 		// Orders (authenticated)

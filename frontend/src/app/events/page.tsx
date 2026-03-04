@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import EventCard from '@/components/events/EventCard';
 import EventFilters from '@/components/events/EventFilters';
-import EventPreview, { type EventPreviewData } from '@/components/events/EventPreview';
+import { EventCardPreview, EventDetailPreview, type EventPreviewData } from '@/components/events/EventPreview';
 import EventForm, { type EventFormState } from '@/components/forms/EventForm';
 import Button from '@/components/ui/Button';
 
@@ -38,7 +38,6 @@ function EventsPageContent() {
   };
 
   const [previewData, setPreviewData] = useState<EventPreviewData>(defaultPreview);
-  const [showMobilePreview, setShowMobilePreview] = useState(false);
   const [draftInitialData, setDraftInitialData] = useState<Partial<EventFormState> | null>(null);
   const [draftInitialTickets, setDraftInitialTickets] = useState<EventFormState['ticket_types'] | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -115,7 +114,6 @@ function EventsPageContent() {
     setTimeout(() => {
       setCreating(false);
       setPreviewData(defaultPreview);
-      setShowMobilePreview(false);
       setDraftRestored(false);
       setDraftInitialData(null);
       setDraftInitialTickets(null);
@@ -182,18 +180,9 @@ function EventsPageContent() {
               <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Criar Novo Evento</h1>
               <p className="text-sm text-gray-500 dark:text-gray-400">Preencha os dados e acompanhe o preview ao vivo</p>
             </div>
-            <div className="flex items-center gap-3">
-              {/* Mobile preview toggle */}
-              <button
-                onClick={() => setShowMobilePreview(!showMobilePreview)}
-                className="md:hidden px-3 py-2 text-sm font-medium text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-900/30 rounded-lg"
-              >
-                {showMobilePreview ? 'Ver Formulário' : 'Ver Preview'}
-              </button>
-              <Button variant="secondary" onClick={exitCreateMode} className="text-sm">
-                Voltar aos Eventos
-              </Button>
-            </div>
+            <Button variant="secondary" onClick={exitCreateMode} className="text-sm">
+              Voltar aos Eventos
+            </Button>
           </div>
         </div>
 
@@ -214,34 +203,45 @@ function EventsPageContent() {
           </div>
         )}
 
-        {/* Split view */}
-        <div className="container mx-auto px-4 py-6">
-          <div className="flex flex-col md:flex-row gap-6">
-            {/* Left: Form */}
-            <div className={`w-full md:w-7/12 ${showMobilePreview ? 'hidden md:block' : ''}`}>
-              <div className="bg-white dark:bg-gray-900 rounded-lg shadow-md dark:shadow-gray-950/40 p-6">
-                <EventForm
-                  onSubmit={handleSubmit}
-                  onFormChange={handleFormChange}
-                  initialData={draftInitialData ? {
-                    name: draftInitialData.name || '',
-                    description: draftInitialData.description || '',
-                    venue: draftInitialData.venue || '',
-                    city: draftInitialData.city || '',
-                    state: draftInitialData.state || '',
-                    category: draftInitialData.category || 'SHOW',
-                    event_date: draftInitialData.event_date || '',
-                    image_url: draftInitialData.image_url || '',
-                  } : undefined}
-                  initialTicketTypes={draftInitialTickets || undefined}
-                />
+        {/* Three-column layout: card preview | form | detail preview */}
+        <div className="mx-auto px-4 py-8 max-w-[1600px]">
+          <div className="flex gap-6 justify-center">
+            {/* Left: Listing card preview — hidden below xl */}
+            <div className="hidden xl:block w-72 shrink-0">
+              <div className="sticky top-20">
+                <h3 className="text-xs font-medium text-gray-400 dark:text-gray-500 mb-3 uppercase tracking-wider">Listagem</h3>
+                <div className="transform scale-[0.85] origin-top">
+                  <EventCardPreview data={previewData} />
+                </div>
               </div>
             </div>
 
-            {/* Right: Preview */}
-            <div className={`w-full md:w-5/12 ${showMobilePreview ? '' : 'hidden md:block'}`}>
-              <div className="md:sticky md:top-20 max-h-[calc(100vh-6rem)] overflow-y-auto">
-                <EventPreview data={previewData} />
+            {/* Center: Form */}
+            <div className="w-full max-w-3xl">
+              <EventForm
+                onSubmit={handleSubmit}
+                onFormChange={handleFormChange}
+                initialData={draftInitialData ? {
+                  name: draftInitialData.name || '',
+                  description: draftInitialData.description || '',
+                  venue: draftInitialData.venue || '',
+                  city: draftInitialData.city || '',
+                  state: draftInitialData.state || '',
+                  category: draftInitialData.category || 'SHOW',
+                  event_date: draftInitialData.event_date || '',
+                  image_url: draftInitialData.image_url || '',
+                } : undefined}
+                initialTicketTypes={draftInitialTickets || undefined}
+              />
+            </div>
+
+            {/* Right: Event page preview — hidden below xl */}
+            <div className="hidden xl:block w-80 shrink-0">
+              <div className="sticky top-20">
+                <h3 className="text-xs font-medium text-gray-400 dark:text-gray-500 mb-3 uppercase tracking-wider">Página do Evento</h3>
+                <div className="transform scale-[0.85] origin-top">
+                  <EventDetailPreview data={previewData} />
+                </div>
               </div>
             </div>
           </div>

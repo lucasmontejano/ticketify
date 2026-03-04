@@ -186,6 +186,7 @@ interface CreateEventData {
   total_tickets?: number;
   price?: number;
   image_url?: string;
+  turnstile_token?: string;
   ticket_types?: TicketTypeInput[];
 }
 
@@ -269,6 +270,10 @@ export interface FraudLog {
   reason: string;
   blocked: boolean;
   created_at: string;
+  user_name: string | null;
+  user_email: string | null;
+  order_status: string | null;
+  order_amount: number | null;
 }
 
 export interface Alert {
@@ -294,6 +299,26 @@ export interface AuditLog {
   details: Record<string, unknown>;
   ip_address: string | null;
   created_at: string;
+}
+
+export interface OrganizerApplication {
+  id: string;
+  user_id: string;
+  phone: string;
+  description: string;
+  social_media_url: string | null;
+  website_url: string | null;
+  city: string;
+  state: string;
+  categories: string[];
+  status: string;
+  rejection_reason: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  user_name?: string;
+  user_email?: string;
 }
 
 export interface AdminOrder {
@@ -533,6 +558,24 @@ export const api = {
     },
   },
 
+  organizerApplications: {
+    submit: (data: {
+      phone: string;
+      description: string;
+      social_media_url?: string;
+      website_url?: string;
+      city: string;
+      state: string;
+      categories: string[];
+    }) =>
+      apiRequest<{ application: OrganizerApplication; message: string }>('/v1/organizer-applications', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    getMine: () =>
+      apiRequest<{ application: OrganizerApplication }>('/v1/organizer-applications/me'),
+  },
+
   dashboard: {
     getRevenue: () =>
       apiRequest<{ revenue: { total_revenue: number; total_tickets: number; total_events: number } }>('/v1/dashboard/revenue'),
@@ -558,8 +601,12 @@ export const api = {
       apiRequest<{ message: string }>(`/v1/admin/users/${id}/unblock`, {
         method: 'POST',
       }),
-    getFraudLogs: () =>
-      apiRequest<{ fraud_logs: FraudLog[] }>('/v1/admin/fraud-logs'),
+    getFraudLogs: (params?: { risk_level?: string }) => {
+      const searchParams = new URLSearchParams();
+      if (params?.risk_level) searchParams.set('risk_level', params.risk_level);
+      const qs = searchParams.toString();
+      return apiRequest<{ fraud_logs: FraudLog[]; total: number }>(`/v1/admin/fraud-logs${qs ? `?${qs}` : ''}`);
+    },
     listOrders: () =>
       apiRequest<{ orders: AdminOrder[] }>('/v1/admin/orders'),
     getAlerts: (params?: { severity?: string; acknowledged?: string }) => {
@@ -580,5 +627,20 @@ export const api = {
       const qs = searchParams.toString();
       return apiRequest<{ audit_logs: AuditLog[] }>(`/v1/admin/audit-logs${qs ? `?${qs}` : ''}`);
     },
+    listOrganizerApplications: (params?: { status?: string }) => {
+      const searchParams = new URLSearchParams();
+      if (params?.status) searchParams.set('status', params.status);
+      const qs = searchParams.toString();
+      return apiRequest<{ applications: OrganizerApplication[]; total: number }>(
+        `/v1/admin/organizer-applications${qs ? `?${qs}` : ''}`
+      );
+    },
+    approveApplication: (id: string) =>
+      apiRequest<{ message: string }>(`/v1/admin/organizer-applications/${id}/approve`, { method: 'PUT' }),
+    rejectApplication: (id: string, reason: string) =>
+      apiRequest<{ message: string }>(`/v1/admin/organizer-applications/${id}/reject`, {
+        method: 'PUT',
+        body: JSON.stringify({ reason }),
+      }),
   },
 };

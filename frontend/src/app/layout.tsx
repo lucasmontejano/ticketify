@@ -26,7 +26,7 @@ export default function RootLayout({
           <AuthProvider>
             <ToastProvider>
               <Navbar />
-              <main className="flex-grow">
+              <main className="flex-grow animate-page-in">
                 {children}
               </main>
               <Footer />

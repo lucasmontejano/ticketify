@@ -1,6 +1,10 @@
 package handler
 
 import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -11,12 +15,51 @@ import (
 )
 
 type EventHandler struct {
-	eventRepo      event.Repository
-	ticketTypeRepo tickettype.Repository
+	eventRepo          event.Repository
+	ticketTypeRepo     tickettype.Repository
+	turnstileSecretKey string
 }
 
-func NewEventHandler(repo event.Repository, ttRepo tickettype.Repository) *EventHandler {
-	return &EventHandler{eventRepo: repo, ticketTypeRepo: ttRepo}
+func NewEventHandler(repo event.Repository, ttRepo tickettype.Repository, turnstileSecretKey string) *EventHandler {
+	return &EventHandler{eventRepo: repo, ticketTypeRepo: ttRepo, turnstileSecretKey: turnstileSecretKey}
+}
+
+func (h *EventHandler) verifyTurnstile(token string) error {
+	if h.turnstileSecretKey == "" {
+		return nil // Turnstile not configured, skip verification
+	}
+	if token == "" {
+		return fmt.Errorf("token de verificação é obrigatório")
+	}
+
+	payload, _ := json.Marshal(map[string]string{
+		"secret":   h.turnstileSecretKey,
+		"response": token,
+	})
+
+	resp, err := http.Post("https://challenges.cloudflare.com/turnstile/v0/siteverify", "application/json", bytes.NewReader(payload))
+	if err != nil {
+		return fmt.Errorf("erro ao verificar captcha")
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("erro ao verificar captcha")
+	}
+
+	var result struct {
+		Success bool `json:"success"`
+	}
+	if err := json.Unmarshal(body, &result); err != nil {
+		return fmt.Errorf("erro ao verificar captcha")
+	}
+
+	if !result.Success {
+		return fmt.Errorf("verificação de segurança falhou")
+	}
+
+	return nil
 }
 
 // ListEvents godoc
@@ -92,6 +135,12 @@ func (h *EventHandler) CreateEvent(c *gin.Context) {
 	var req event.CreateEventRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Dados inválidos. Verifique todos os campos obrigatórios."})
+		return
+	}
+
+	// Verify Turnstile captcha
+	if err := h.verifyTurnstile(req.TurnstileToken); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 

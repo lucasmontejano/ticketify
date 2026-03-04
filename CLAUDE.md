@@ -38,7 +38,7 @@ Ticketify is a Brazilian online ticket sales platform (pt-BR locale) with a **se
 
 ### Backend (Go)
 - `backend/cmd/server/main.go` — Entry point, Gin router setup, CORS config
-- `backend/internal/domain/` — Domain models (user, event, order, ticket)
+- `backend/internal/domain/` — Domain models (user, event, order, ticket, application)
 - `backend/internal/handler/` — HTTP handlers
 - `backend/internal/repository/postgres/` — Database queries
 - `backend/internal/repository/redis/` — Redis cache/rate limiting

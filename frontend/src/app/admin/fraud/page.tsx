@@ -1,19 +1,43 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { api, type FraudLog } from '@/lib/api-client';
 import Card from '@/components/ui/Card';
+
+const RISK_LEVELS = ['Todos', 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
 
 export default function AdminFraudPage() {
   const [logs, setLogs] = useState<FraudLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [activeFilter, setActiveFilter] = useState<string>('Todos');
 
-  useEffect(() => {
-    api.admin.getFraudLogs()
+  const fetchLogs = useCallback((riskLevel?: string) => {
+    setIsLoading(true);
+    const params = riskLevel && riskLevel !== 'Todos' ? { risk_level: riskLevel } : undefined;
+    api.admin.getFraudLogs(params)
       .then(res => setLogs(res.fraud_logs || []))
       .catch(() => {})
       .finally(() => setIsLoading(false));
   }, []);
+
+  useEffect(() => {
+    fetchLogs();
+  }, [fetchLogs]);
+
+  const handleFilterChange = (level: string) => {
+    setActiveFilter(level);
+    fetchLogs(level);
+  };
+
+  const chargebacks = logs.filter(l => l.reason?.toLowerCase().includes('chargeback')).length;
+  const refunds = logs.filter(l => l.reason?.toLowerCase().includes('reembolso')).length;
+  const highRisk = logs.filter(l => l.risk_level === 'HIGH' || l.risk_level === 'CRITICAL').length;
+  const blocked = logs.filter(l => l.blocked).length;
+
+  const formatCurrency = (value: number | null) => {
+    if (value == null) return '—';
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+  };
 
   if (isLoading) {
     return (
@@ -24,14 +48,11 @@ export default function AdminFraudPage() {
     );
   }
 
-  const highRisk = logs.filter(l => l.risk_level === 'HIGH' || l.risk_level === 'CRITICAL').length;
-  const blocked = logs.filter(l => l.blocked).length;
-
   return (
     <div className="space-y-6">
       <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Logs de Fraude</h1>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
           <p className="text-sm text-gray-500 dark:text-gray-400">Total de Logs</p>
           <p className="text-3xl font-bold text-gray-900 dark:text-white">{logs.length}</p>
@@ -41,9 +62,30 @@ export default function AdminFraudPage() {
           <p className="text-3xl font-bold text-red-600 dark:text-red-400">{highRisk}</p>
         </Card>
         <Card>
-          <p className="text-sm text-gray-500 dark:text-gray-400">Bloqueados</p>
-          <p className="text-3xl font-bold text-amber-600 dark:text-amber-400">{blocked}</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Chargebacks</p>
+          <p className="text-3xl font-bold text-red-700 dark:text-red-300">{chargebacks}</p>
         </Card>
+        <Card>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Reembolsos</p>
+          <p className="text-3xl font-bold text-amber-600 dark:text-amber-400">{refunds}</p>
+        </Card>
+      </div>
+
+      {/* Risk level filter pills */}
+      <div className="flex flex-wrap gap-2">
+        {RISK_LEVELS.map(level => (
+          <button
+            key={level}
+            onClick={() => handleFilterChange(level)}
+            className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
+              activeFilter === level
+                ? 'bg-indigo-600 text-white'
+                : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'
+            }`}
+          >
+            {level === 'Todos' ? 'Todos' : level}
+          </button>
+        ))}
       </div>
 
       {logs.length === 0 ? (
@@ -59,6 +101,9 @@ export default function AdminFraudPage() {
                 <th className="text-left p-3 font-medium text-gray-600 dark:text-gray-400">Risco</th>
                 <th className="text-left p-3 font-medium text-gray-600 dark:text-gray-400">Score</th>
                 <th className="text-left p-3 font-medium text-gray-600 dark:text-gray-400">Motivo</th>
+                <th className="text-left p-3 font-medium text-gray-600 dark:text-gray-400">Usuário</th>
+                <th className="text-left p-3 font-medium text-gray-600 dark:text-gray-400">Pedido</th>
+                <th className="text-left p-3 font-medium text-gray-600 dark:text-gray-400">Valor</th>
                 <th className="text-left p-3 font-medium text-gray-600 dark:text-gray-400">Bloqueado</th>
               </tr>
             </thead>
@@ -80,6 +125,33 @@ export default function AdminFraudPage() {
                   </td>
                   <td className="p-3 font-mono text-gray-900 dark:text-white">{log.score.toFixed(0)}</td>
                   <td className="p-3 text-gray-600 dark:text-gray-400 max-w-xs truncate">{log.reason}</td>
+                  <td className="p-3 text-gray-600 dark:text-gray-400">
+                    {log.user_name ? (
+                      <div>
+                        <div className="font-medium text-gray-900 dark:text-white">{log.user_name}</div>
+                        <div className="text-xs text-gray-500 dark:text-gray-400">{log.user_email}</div>
+                      </div>
+                    ) : (
+                      <span className="text-gray-400">—</span>
+                    )}
+                  </td>
+                  <td className="p-3">
+                    {log.order_status ? (
+                      <span className={`px-2 py-1 rounded text-xs font-medium ${
+                        log.order_status === 'CHARGEBACK' ? 'bg-red-200 text-red-900 dark:bg-red-900/40 dark:text-red-300' :
+                        log.order_status === 'REFUNDED' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400' :
+                        log.order_status === 'CONFIRMED' ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' :
+                        'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
+                      }`}>
+                        {log.order_status}
+                      </span>
+                    ) : (
+                      <span className="text-gray-400">—</span>
+                    )}
+                  </td>
+                  <td className="p-3 font-mono text-gray-900 dark:text-white whitespace-nowrap">
+                    {formatCurrency(log.order_amount)}
+                  </td>
                   <td className="p-3">
                     {log.blocked ? (
                       <span className="px-2 py-1 rounded text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">Sim</span>

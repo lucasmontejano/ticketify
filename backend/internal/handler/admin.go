@@ -169,18 +169,39 @@ func (h *AdminHandler) UnblockUser(c *gin.Context) {
 // @Produce      json
 // @Param        page query int false "Página" default(1)
 // @Param        per_page query int false "Itens por página" default(20)
+// @Param        risk_level query string false "Filtrar por nível de risco (LOW, MEDIUM, HIGH, CRITICAL)"
 // @Success      200 {object} map[string]interface{}
 // @Router       /admin/fraud-logs [get]
 func (h *AdminHandler) GetFraudLogs(c *gin.Context) {
 	page, perPage, offset := parsePagination(c)
+	riskLevel := c.Query("risk_level")
+
+	countQuery := "SELECT COUNT(*) FROM fraud_logs WHERE 1=1"
+	query := `
+		SELECT fl.id, fl.order_id, fl.user_id, fl.risk_level, fl.score, fl.reason, fl.blocked, fl.created_at,
+		       u.name, u.email,
+		       o.status, o.amount
+		FROM fraud_logs fl
+		LEFT JOIN users u ON u.id = fl.user_id
+		LEFT JOIN orders o ON o.id = fl.order_id
+		WHERE 1=1`
+	args := []interface{}{}
+	argIdx := 1
+
+	if riskLevel != "" {
+		countQuery += fmt.Sprintf(" AND risk_level = $%d::risk_level", argIdx)
+		query += fmt.Sprintf(" AND fl.risk_level = $%d::risk_level", argIdx)
+		args = append(args, riskLevel)
+		argIdx++
+	}
 
 	var total int
-	h.pool.QueryRow(c.Request.Context(), "SELECT COUNT(*) FROM fraud_logs").Scan(&total)
+	h.pool.QueryRow(c.Request.Context(), countQuery, args...).Scan(&total)
 
-	rows, err := h.pool.Query(c.Request.Context(),
-		`SELECT id, order_id, user_id, risk_level, score, reason, blocked, created_at
-		 FROM fraud_logs ORDER BY created_at DESC LIMIT $1 OFFSET $2`, perPage, offset,
-	)
+	query += fmt.Sprintf(" ORDER BY fl.created_at DESC LIMIT $%d OFFSET $%d", argIdx, argIdx+1)
+	args = append(args, perPage, offset)
+
+	rows, err := h.pool.Query(c.Request.Context(), query, args...)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao buscar logs de fraude."})
 		return
@@ -195,13 +216,19 @@ func (h *AdminHandler) GetFraudLogs(c *gin.Context) {
 		var score float64
 		var blocked bool
 		var createdAt interface{}
-		if err := rows.Scan(&id, &orderID, &userID, &riskLevel, &score, &reason, &blocked, &createdAt); err != nil {
+		var userName, userEmail *string
+		var orderStatus *string
+		var orderAmount *float64
+		if err := rows.Scan(&id, &orderID, &userID, &riskLevel, &score, &reason, &blocked, &createdAt,
+			&userName, &userEmail, &orderStatus, &orderAmount); err != nil {
 			continue
 		}
 		logs = append(logs, gin.H{
 			"id": id, "order_id": orderID, "user_id": userID,
 			"risk_level": riskLevel, "score": score, "reason": reason,
 			"blocked": blocked, "created_at": createdAt,
+			"user_name": userName, "user_email": userEmail,
+			"order_status": orderStatus, "order_amount": orderAmount,
 		})
 	}
 

@@ -10,6 +10,7 @@ const navItems = [
   { href: '/admin/orders', label: 'Pedidos' },
   { href: '/admin/fraud', label: 'Fraudes' },
   { href: '/admin/alerts', label: 'Alertas' },
+  { href: '/admin/organizer-applications', label: 'Organizadores' },
   { href: '/admin/audit', label: 'Auditoria' },
   { href: '/admin/health', label: 'Saúde do Sistema' },
 ];

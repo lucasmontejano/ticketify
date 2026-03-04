@@ -51,6 +51,9 @@ backend/
     │   ├── ticket/
     │   │   ├── model.go            # Ticket struct (code = 32-hex)
     │   │   └── repository.go       # Repository interface
+    │   ├── application/
+    │   │   ├── model.go            # OrganizerApplication, CreateRequest, RejectRequest
+    │   │   └── repository.go       # Repository interface (Create, FindByUserID, FindByID, List, UpdateStatus)
     │   └── device/
     │       ├── model.go            # DeviceFingerprint struct
     │       └── repository.go       # Repository interface
@@ -62,6 +65,7 @@ backend/
     │   ├── ticket.go               # ListMyTickets, GetTicket, ValidateTicket
     │   ├── payment.go              # CreatePreference, Webhook
     │   ├── admin.go                # ListUsers, GetUser, BlockUser, UnblockUser, GetFraudLogs, GetStats, ListOrders
+    │   ├── application.go          # SubmitApplication, GetMyApplication, ListApplications, ApproveApplication, RejectApplication
     │   ├── dashboard.go            # GetEventStats, GetAttendees, GetRevenue
     │   └── alert.go                # ListAlerts, AcknowledgeAlert, GetUnacknowledgedCount
     ├── middleware/
@@ -91,6 +95,7 @@ backend/
     │   │   ├── event.go            # EventRepository
     │   │   ├── order.go            # OrderRepository
     │   │   ├── ticket.go           # TicketRepository
+    │   │   ├── application.go     # ApplicationRepository (organizer applications)
     │   │   └── device.go           # DeviceRepository
     │   └── redis/
     │       ├── client.go           # Connect() → *redis.Client (needs redis:// prefix)
@@ -231,6 +236,44 @@ type Ticket struct {
 }
 ```
 
+### OrganizerApplication (`internal/domain/application/model.go`)
+
+```go
+type OrganizerApplication struct {
+    ID              string     // UUID
+    UserID          string     // FK users (unique per user)
+    Phone           string
+    Description     string
+    SocialMediaURL  *string
+    WebsiteURL      *string
+    City            string
+    State           string     // 2-char code
+    Categories      []string   // TEXT[] (event categories)
+    Status          string     // PENDING | APPROVED | REJECTED
+    RejectionReason *string
+    ReviewedBy      *string    // FK users (admin)
+    ReviewedAt      *time.Time
+    CreatedAt       time.Time
+    UpdatedAt       time.Time
+    UserName        *string    // joined from users (admin listing)
+    UserEmail       *string    // joined from users (admin listing)
+}
+
+type CreateRequest struct {
+    Phone          string   `binding:"required"`
+    Description    string   `binding:"required"`
+    SocialMediaURL *string
+    WebsiteURL     *string
+    City           string   `binding:"required"`
+    State          string   `binding:"required,len=2"`
+    Categories     []string `binding:"required,min=1"`
+}
+
+type RejectRequest struct {
+    Reason string `binding:"required"`
+}
+```
+
 ---
 
 ## Repository Interfaces
@@ -277,6 +320,15 @@ ListByOrder(ctx, orderID string) ([]*Ticket, error)
 MarkUsed(ctx, id string) error                         // atomic, fails if already used
 ```
 
+### application.Repository
+```go
+Create(ctx, *OrganizerApplication) error
+FindByUserID(ctx, userID string) (*OrganizerApplication, error)
+FindByID(ctx, id string) (*OrganizerApplication, error)  // JOINs users for name/email
+List(ctx, status string, limit, offset int) ([]*OrganizerApplication, int, error)  // JOINs users
+UpdateStatus(ctx, id, status string, rejectionReason *string, reviewedBy string) error
+```
+
 ---
 
 ## API Endpoints (all under `/v1/`)
@@ -304,6 +356,8 @@ MarkUsed(ctx, id string) error                         // atomic, fails if alrea
 | GET | /v1/tickets/me | TicketHandler.ListMyTickets | — |
 | GET | /v1/tickets/:id | TicketHandler.GetTicket | — |
 | POST | /v1/payments/preference/:orderId | PaymentHandler.CreatePreference | — |
+| POST | /v1/organizer-applications | ApplicationHandler.SubmitApplication | — |
+| GET | /v1/organizer-applications/me | ApplicationHandler.GetMyApplication | — |
 
 ### Organizer (ORGANIZER | ADMIN)
 | Method | Path | Handler |
@@ -330,6 +384,9 @@ MarkUsed(ctx, id string) error                         // atomic, fails if alrea
 | GET | /v1/admin/alerts | AlertHandler.ListAlerts |
 | POST | /v1/admin/alerts/:id/acknowledge | AlertHandler.AcknowledgeAlert |
 | GET | /v1/admin/alerts/count | AlertHandler.GetUnacknowledgedCount |
+| GET | /v1/admin/organizer-applications | ApplicationHandler.ListApplications |
+| PUT | /v1/admin/organizer-applications/:id/approve | ApplicationHandler.ApproveApplication |
+| PUT | /v1/admin/organizer-applications/:id/reject | ApplicationHandler.RejectApplication |
 
 ---
 

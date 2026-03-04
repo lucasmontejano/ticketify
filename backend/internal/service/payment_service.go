@@ -8,6 +8,7 @@ import (
 	"github.com/ticketify/ticketify-api/internal/domain/order"
 	"github.com/ticketify/ticketify-api/internal/domain/tickettype"
 	"github.com/ticketify/ticketify-api/internal/domain/user"
+	"github.com/ticketify/ticketify-api/internal/fraud"
 	"github.com/ticketify/ticketify-api/internal/payment"
 )
 
@@ -17,6 +18,7 @@ type PaymentService struct {
 	orderService   *OrderService
 	userRepo       user.Repository
 	ticketTypeRepo tickettype.Repository
+	fraudScorer    *fraud.AuthScorer
 	frontendURL    string
 }
 
@@ -26,6 +28,7 @@ func NewPaymentService(
 	orderService *OrderService,
 	userRepo user.Repository,
 	ticketTypeRepo tickettype.Repository,
+	fraudScorer *fraud.AuthScorer,
 	frontendURL string,
 ) *PaymentService {
 	return &PaymentService{
@@ -34,6 +37,7 @@ func NewPaymentService(
 		orderService:   orderService,
 		userRepo:       userRepo,
 		ticketTypeRepo: ticketTypeRepo,
+		fraudScorer:    fraudScorer,
 		frontendURL:    frontendURL,
 	}
 }
@@ -163,6 +167,7 @@ func (s *PaymentService) ProcessWebhook(ctx context.Context, action string, exte
 			return err
 		}
 		if updated {
+			s.recordFraudLog(ctx, &o.ID, &o.UserID, "HIGH", 70, "Reembolso detectado via pagamento")
 			return s.orderService.RefundOrder(ctx, o.ID)
 		}
 		return nil
@@ -173,6 +178,7 @@ func (s *PaymentService) ProcessWebhook(ctx context.Context, action string, exte
 			return err
 		}
 		if updated {
+			s.recordFraudLog(ctx, &o.ID, &o.UserID, "CRITICAL", 100, "Chargeback detectado via pagamento")
 			if err := s.orderService.RefundOrder(ctx, o.ID); err != nil {
 				return fmt.Errorf("chargeback: erro ao reembolsar pedido %s: %w", o.ID, err)
 			}
@@ -184,4 +190,20 @@ func (s *PaymentService) ProcessWebhook(ctx context.Context, action string, exte
 	}
 
 	return nil
+}
+
+func (s *PaymentService) recordFraudLog(ctx context.Context, orderID, userID *string, riskLevel string, score float64, reason string) {
+	if s.fraudScorer == nil {
+		return
+	}
+	if err := s.fraudScorer.RecordFraudLog(ctx, &fraud.FraudLog{
+		OrderID:   orderID,
+		UserID:    userID,
+		RiskLevel: riskLevel,
+		Score:     score,
+		Reason:    reason,
+		Blocked:   false,
+	}); err != nil {
+		slog.Error("Erro ao registrar fraud log", "order_id", orderID, "error", err)
+	}
 }

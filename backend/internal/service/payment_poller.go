@@ -8,6 +8,7 @@ import (
 
 	"github.com/ticketify/ticketify-api/internal/domain/order"
 	"github.com/ticketify/ticketify-api/internal/domain/user"
+	"github.com/ticketify/ticketify-api/internal/fraud"
 	"github.com/ticketify/ticketify-api/internal/payment"
 )
 
@@ -16,6 +17,7 @@ type PaymentPoller struct {
 	orderRepo    order.Repository
 	orderService *OrderService
 	userRepo     user.Repository
+	fraudScorer  *fraud.AuthScorer
 	maxChecks    int
 	interval     time.Duration
 }
@@ -25,6 +27,7 @@ func NewPaymentPoller(
 	orderRepo order.Repository,
 	orderService *OrderService,
 	userRepo user.Repository,
+	fraudScorer *fraud.AuthScorer,
 	maxChecks int,
 	interval time.Duration,
 ) *PaymentPoller {
@@ -33,6 +36,7 @@ func NewPaymentPoller(
 		orderRepo:    orderRepo,
 		orderService: orderService,
 		userRepo:     userRepo,
+		fraudScorer:  fraudScorer,
 		maxChecks:    maxChecks,
 		interval:     interval,
 	}
@@ -124,6 +128,7 @@ func (p *PaymentPoller) checkOrder(ctx context.Context, o *order.Order) {
 		if updated, err := p.orderRepo.UpdateStatusAtomic(ctx, o.ID, order.StatusProcessing, order.StatusRefunded); err != nil {
 			slog.Error("Payment poller: erro ao reembolsar", "order_id", o.ID[:8], "error", err)
 		} else if updated {
+			p.recordFraudLog(ctx, &o.ID, &o.UserID, "HIGH", 70, "Reembolso detectado via pagamento")
 			if err := p.orderService.RefundOrder(ctx, o.ID); err != nil {
 				slog.Error("Payment poller: erro ao restaurar ingressos", "order_id", o.ID[:8], "error", err)
 			}
@@ -133,6 +138,7 @@ func (p *PaymentPoller) checkOrder(ctx context.Context, o *order.Order) {
 		if updated, err := p.orderRepo.UpdateStatusAtomic(ctx, o.ID, order.StatusProcessing, order.StatusChargeback); err != nil {
 			slog.Error("Payment poller: erro ao registrar chargeback", "order_id", o.ID[:8], "error", err)
 		} else if updated {
+			p.recordFraudLog(ctx, &o.ID, &o.UserID, "CRITICAL", 100, "Chargeback detectado via pagamento")
 			if err := p.orderService.RefundOrder(ctx, o.ID); err != nil {
 				slog.Error("Payment poller: erro ao restaurar ingressos (chargeback)", "order_id", o.ID[:8], "error", err)
 			}
@@ -162,6 +168,7 @@ func (p *PaymentPoller) checkConfirmedOrder(ctx context.Context, o *order.Order)
 		if updated, err := p.orderRepo.UpdateStatusAtomic(ctx, o.ID, order.StatusConfirmed, order.StatusRefunded); err != nil {
 			slog.Error("Payment poller: pedido confirmado erro ao reembolsar", "order_id", o.ID[:8], "error", err)
 		} else if updated {
+			p.recordFraudLog(ctx, &o.ID, &o.UserID, "HIGH", 70, "Reembolso detectado via pagamento")
 			if err := p.orderService.RefundOrder(ctx, o.ID); err != nil {
 				slog.Error("Payment poller: pedido confirmado erro ao restaurar ingressos", "order_id", o.ID[:8], "error", err)
 			}
@@ -171,6 +178,7 @@ func (p *PaymentPoller) checkConfirmedOrder(ctx context.Context, o *order.Order)
 		if updated, err := p.orderRepo.UpdateStatusAtomic(ctx, o.ID, order.StatusConfirmed, order.StatusChargeback); err != nil {
 			slog.Error("Payment poller: pedido confirmado erro ao registrar chargeback", "order_id", o.ID[:8], "error", err)
 		} else if updated {
+			p.recordFraudLog(ctx, &o.ID, &o.UserID, "CRITICAL", 100, "Chargeback detectado via pagamento")
 			if err := p.orderService.RefundOrder(ctx, o.ID); err != nil {
 				slog.Error("Payment poller: pedido confirmado erro ao restaurar ingressos", "order_id", o.ID[:8], "error", err)
 			}
@@ -179,5 +187,21 @@ func (p *PaymentPoller) checkConfirmedOrder(ctx context.Context, o *order.Order)
 			}
 			slog.Warn("Payment poller: pedido confirmado chargeback", "order_id", o.ID[:8])
 		}
+	}
+}
+
+func (p *PaymentPoller) recordFraudLog(ctx context.Context, orderID, userID *string, riskLevel string, score float64, reason string) {
+	if p.fraudScorer == nil {
+		return
+	}
+	if err := p.fraudScorer.RecordFraudLog(ctx, &fraud.FraudLog{
+		OrderID:   orderID,
+		UserID:    userID,
+		RiskLevel: riskLevel,
+		Score:     score,
+		Reason:    reason,
+		Blocked:   false,
+	}); err != nil {
+		slog.Error("Payment poller: erro ao registrar fraud log", "order_id", orderID, "error", err)
 	}
 }

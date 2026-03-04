@@ -30,7 +30,8 @@ frontend/src/
 │   ├── payment/success|failure|pending  # MercadoPago callbacks
 │   ├── profile/                  # User profile
 │   ├── dashboard/                # Organizer dashboard + event stats
-│   └── admin/                    # Admin: users, orders, fraud, alerts
+│   ├── become-organizer/          # Organizer application form (BUYER)
+│   └── admin/                    # Admin: users, orders, fraud, alerts, organizer applications
 ├── components/
 │   ├── ui/        Button, Card, Input
 │   ├── layout/    Navbar, Footer
@@ -54,7 +55,7 @@ frontend/src/
 - Auto-attaches `Authorization: Bearer <token>` from localStorage
 - Auto-attaches `X-Device-Fingerprint` from sessionStorage
 - On 401: clears auth, redirects to `/login`
-- Namespaced: `api.auth.*`, `api.events.*`, `api.orders.*`, `api.tickets.*`, `api.payments.*`, `api.dashboard.*`, `api.admin.*`
+- Namespaced: `api.auth.*`, `api.events.*`, `api.orders.*`, `api.tickets.*`, `api.payments.*`, `api.organizerApplications.*`, `api.dashboard.*`, `api.admin.*`
 
 ### TypeScript Types (api-client.ts)
 
@@ -64,8 +65,9 @@ frontend/src/
 - `Ticket`: id, order_id, event_id, user_id, code, is_used, used_at?, created_at, event?
 - `AdminStats`: total_users, total_events, total_orders, total_tickets, total_revenue
 - `AdminUser`: id, name, email, role, trust_score, is_blocked, fraud_flags, created_at
-- `FraudLog`: id, order_id?, user_id?, risk_level, score, reason, blocked, created_at
+- `FraudLog`: id, order_id?, user_id?, risk_level, score, reason, blocked, created_at, user_name?, user_email?, order_status?, order_amount?
 - `Alert`: id, type, severity, title, message, metadata, acknowledged, created_at
+- `OrganizerApplication`: id, user_id, phone, description, social_media_url?, website_url?, city, state, categories[], status, rejection_reason?, reviewed_by?, reviewed_at?, created_at, updated_at, user_name?, user_email?
 - `AdminOrder`: id, user_id, event_id, quantity, amount, status, fraud_score, is_high_risk, created_at
 
 ### Auth Storage
@@ -95,7 +97,9 @@ frontend/src/
 | `/admin/users`, `/admin/users/:id` | Yes | ADMIN | User management |
 | `/admin/orders` | Yes | ADMIN | All orders + fraud |
 | `/admin/fraud` | Yes | ADMIN | Fraud logs |
+| `/admin/organizer-applications` | Yes | ADMIN | Review organizer applications |
 | `/admin/alerts` | Yes | ADMIN | Alerts |
+| `/become-organizer` | Yes | BUYER | Submit organizer application |
 
 ### Frontend Dependencies
 
@@ -119,17 +123,19 @@ backend/
 │   │   ├── user/    model.go, repository.go, cpf.go
 │   │   ├── event/   model.go, repository.go
 │   │   ├── order/   model.go, repository.go
-│   │   ├── ticket/  model.go, repository.go
-│   │   └── device/  model.go, repository.go
+│   │   ├── ticket/      model.go, repository.go
+│   │   ├── application/ model.go, repository.go  # Organizer applications
+│   │   └── device/      model.go, repository.go
 │   ├── handler/
 │   │   ├── auth.go       Register, Login, Logout, Refresh
 │   │   ├── event.go      CRUD + ListMyEvents
 │   │   ├── order.go      Create, ListMy, Get, Cancel
 │   │   ├── ticket.go     ListMy, Get, Validate
 │   │   ├── payment.go    CreatePreference, Webhook
-│   │   ├── admin.go      Users, FraudLogs, Stats, Orders
-│   │   ├── dashboard.go  EventStats, Attendees, Revenue
-│   │   └── alert.go      List, Acknowledge, Count
+│   │   ├── admin.go         Users, FraudLogs, Stats, Orders
+│   │   ├── application.go  Submit, GetMy, List, Approve, Reject (organizer applications)
+│   │   ├── dashboard.go    EventStats, Attendees, Revenue
+│   │   └── alert.go        List, Acknowledge, Count
 │   ├── middleware/
 │   │   ├── auth.go              AuthRequired, RoleRequired, BlacklistToken
 │   │   ├── rate_limit.go        RateLimit (IP), RateLimitByUser
@@ -147,10 +153,10 @@ backend/
 │   │   ├── alert_service.go     Alert triggers (not fully wired)
 │   │   └── email_service.go     SMTP (not fully wired)
 │   ├── repository/
-│   │   ├── postgres/  db.go, user.go, event.go, order.go, ticket.go, device.go
+│   │   ├── postgres/  db.go, user.go, event.go, order.go, ticket.go, device.go, application.go
 │   │   └── redis/     client.go, rate_limiter.go
 │   └── testutil/mocks.go        MockUserRepo
-├── migrations/                   7 SQL files (golang-migrate)
+├── migrations/                   17 SQL migration files (golang-migrate)
 └── docs/                         Swagger auto-generated
 ```
 
@@ -163,6 +169,8 @@ backend/
 **Order:** id, user_id, event_id, quantity (1-4), amount, currency (BRL), status (enum), mercadopago_id, fraud_score, is_high_risk, buyer_ip, buyer_fingerprint
 
 **Ticket:** id, order_id, event_id, user_id, code (32-hex unique), is_used, used_at
+
+**OrganizerApplication:** id, user_id (FK users, unique), phone, description, social_media_url?, website_url?, city, state (2-char), categories (TEXT[]), status (PENDING|APPROVED|REJECTED), rejection_reason?, reviewed_by (FK users)?, reviewed_at?
 
 ### API Endpoints (all under `/v1/`)
 
@@ -179,6 +187,8 @@ backend/
 - `GET /orders/me`, `GET /orders/:id`, `POST /orders/:id/cancel`
 - `GET /tickets/me`, `GET /tickets/:id`
 - `POST /payments/preference/:orderId`
+- `POST /organizer-applications` — submit organizer application
+- `GET /organizer-applications/me` — check own application status
 
 **Organizer (ORGANIZER|ADMIN):**
 - `POST /events`, `PUT /events/:id`, `DELETE /events/:id` (soft delete)
@@ -189,6 +199,7 @@ backend/
 - `GET /admin/users`, `GET /admin/users/:id`, `POST /admin/users/:id/block|unblock`
 - `GET /admin/fraud-logs`, `GET /admin/stats`, `GET /admin/orders`
 - `GET /admin/alerts`, `POST /admin/alerts/:id/acknowledge`, `GET /admin/alerts/count`
+- `GET /admin/organizer-applications`, `PUT /admin/organizer-applications/:id/approve`, `PUT /admin/organizer-applications/:id/reject`
 
 **Rate limits:** 60/min global, 10/min auth, 30/min per user on writes.
 
@@ -240,6 +251,7 @@ order_status: PENDING, PROCESSING, APPROVED, REJECTED, CANCELLED, REFUNDED, CHAR
 risk_level: LOW, MEDIUM, HIGH, CRITICAL
 user_role: BUYER, ORGANIZER, ADMIN
 event_category: SHOW, TEATRO, ESPORTES, FESTAS, CONFERENCIA, WORKSHOP, OUTRO
+application_status: PENDING, APPROVED, REJECTED
 ```
 
 ### Tables
@@ -259,6 +271,8 @@ event_category: SHOW, TEATRO, ESPORTES, FESTAS, CONFERENCIA, WORKSHOP, OUTRO
 **device_fingerprints** — id (UUID PK), user_id (FK), fingerprint, first_seen, last_seen, times_seen (default 1), UNIQUE(user_id, fingerprint)
 
 **alerts** — id (UUID PK), type, severity, title, message, metadata (JSONB, default {}), acknowledged (default false), acknowledged_by (FK users), acknowledged_at, created_at
+
+**organizer_applications** — id (UUID PK), user_id (FK users, unique), phone, description, social_media_url?, website_url?, city, state (2-char), categories (TEXT[]), status (application_status, default PENDING), rejection_reason?, reviewed_by (FK users)?, reviewed_at?, created_at, updated_at
 
 ### Key Indexes
 
@@ -314,6 +328,9 @@ Create, FindByID, ListByUser, UpdateStatus, UpdatePaymentInfo
 
 ### ticket.Repository
 Create, FindByID, ListByUser, ListByOrder, MarkUsed (atomic)
+
+### application.Repository
+Create, FindByUserID, FindByID, List (status filter + pagination), UpdateStatus
 
 ---
 

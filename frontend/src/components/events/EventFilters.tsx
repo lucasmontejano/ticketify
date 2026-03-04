@@ -8,8 +8,18 @@ const categories = [
   { value: 'TEATRO', label: 'Teatro' },
   { value: 'ESPORTES', label: 'Esportes' },
   { value: 'FESTAS', label: 'Festas' },
-  { value: 'CONFERENCIA', label: 'Conferência' },
-  { value: 'WORKSHOP', label: 'Workshop' },
+  { value: 'STAND_UP', label: 'Stand-Up' },
+  { value: 'FESTIVAL', label: 'Festivais' },
+  { value: 'CONFERENCIA', label: 'Conferências' },
+  { value: 'WORKSHOP', label: 'Workshops' },
+  { value: 'PALESTRA', label: 'Palestras' },
+  { value: 'CURSO', label: 'Cursos' },
+  { value: 'INFANTIL', label: 'Infantil' },
+  { value: 'GASTRONOMIA', label: 'Gastronomia' },
+  { value: 'EXPOSICAO', label: 'Exposições' },
+  { value: 'RELIGIOSO', label: 'Religioso' },
+  { value: 'CARNAVAL', label: 'Carnaval' },
+  { value: 'BALADA', label: 'Balada' },
 ];
 
 interface EventFiltersProps {

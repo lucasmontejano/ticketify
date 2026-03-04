@@ -45,7 +45,8 @@ type CreateEventRequest struct {
 	TotalTickets int               `json:"total_tickets"`
 	Price        float64           `json:"price"`
 	ImageURL     *string           `json:"image_url"`
-	TicketTypes  []TicketTypeInput `json:"ticket_types"`
+	TicketTypes     []TicketTypeInput `json:"ticket_types"`
+	TurnstileToken  string            `json:"turnstile_token"`
 }
 
 type UpdateEventRequest struct {
