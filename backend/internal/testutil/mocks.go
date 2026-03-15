@@ -108,14 +108,41 @@ func (m *MockUserRepo) FindByCPF(ctx context.Context, cpf string) (*user.User, e
 }
 
 func (m *MockUserRepo) SetTOTPSecret(ctx context.Context, userID string, secret string, backupCodes []string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, u := range m.Users {
+		if u.ID == userID {
+			u.TOTPSecret = &secret
+			u.TOTPBackupCodes = backupCodes
+			return nil
+		}
+	}
 	return nil
 }
 
 func (m *MockUserRepo) EnableTOTP(ctx context.Context, userID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, u := range m.Users {
+		if u.ID == userID {
+			u.TOTPEnabled = true
+			return nil
+		}
+	}
 	return nil
 }
 
 func (m *MockUserRepo) DisableTOTP(ctx context.Context, userID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, u := range m.Users {
+		if u.ID == userID {
+			u.TOTPEnabled = false
+			u.TOTPSecret = nil
+			u.TOTPBackupCodes = nil
+			return nil
+		}
+	}
 	return nil
 }
 
@@ -128,6 +155,14 @@ func (m *MockUserRepo) UpdateName(ctx context.Context, userID, name string) erro
 }
 
 func (m *MockUserRepo) UpdatePassword(ctx context.Context, userID, passwordHash string) error {
+	return nil
+}
+
+func (m *MockUserRepo) SetPhoneVerified(ctx context.Context, userID string) error {
+	return nil
+}
+
+func (m *MockUserRepo) UpdatePhoneNumber(ctx context.Context, userID, phone string) error {
 	return nil
 }
 

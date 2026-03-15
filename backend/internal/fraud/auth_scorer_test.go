@@ -40,8 +40,10 @@ func (m *mockUserRepo) SetTOTPSecret(_ context.Context, _ string, _ string, _ []
 func (m *mockUserRepo) EnableTOTP(_ context.Context, _ string) error       { return nil }
 func (m *mockUserRepo) DisableTOTP(_ context.Context, _ string) error      { return nil }
 func (m *mockUserRepo) SetEmailVerified(_ context.Context, _ string) error { return nil }
-func (m *mockUserRepo) UpdateName(_ context.Context, _, _ string) error    { return nil }
-func (m *mockUserRepo) UpdatePassword(_ context.Context, _, _ string) error { return nil }
+func (m *mockUserRepo) UpdateName(_ context.Context, _, _ string) error        { return nil }
+func (m *mockUserRepo) UpdatePassword(_ context.Context, _, _ string) error   { return nil }
+func (m *mockUserRepo) SetPhoneVerified(_ context.Context, _ string) error    { return nil }
+func (m *mockUserRepo) UpdatePhoneNumber(_ context.Context, _, _ string) error { return nil }
 
 // ---------------------------------------------------------------------------
 // Tests: ScoreRegistration

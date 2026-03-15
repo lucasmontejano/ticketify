@@ -21,7 +21,7 @@ func NewDashboardHandler(pool *pgxpool.Pool) *DashboardHandler {
 // @Security     BearerAuth
 // @Produce      json
 // @Param        id path string true "ID do evento"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.eventStatsResponse
 // @Router       /dashboard/events/{id}/stats [get]
 func (h *DashboardHandler) GetEventStats(c *gin.Context) {
 	eventID := c.Param("id")
@@ -71,7 +71,7 @@ func (h *DashboardHandler) GetEventStats(c *gin.Context) {
 // @Security     BearerAuth
 // @Produce      json
 // @Param        id path string true "ID do evento"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.attendeesResponse
 // @Router       /dashboard/events/{id}/attendees [get]
 func (h *DashboardHandler) GetAttendees(c *gin.Context) {
 	eventID := c.Param("id")
@@ -126,7 +126,7 @@ func (h *DashboardHandler) GetAttendees(c *gin.Context) {
 // @Tags         Dashboard
 // @Security     BearerAuth
 // @Produce      json
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.revenueResponse
 // @Router       /dashboard/revenue [get]
 func (h *DashboardHandler) GetRevenue(c *gin.Context) {
 	organizerID, _ := c.Get("user_id")

@@ -21,9 +21,9 @@ func NewUploadHandler(svc *service.UploadService) *UploadHandler {
 // @Security     BearerAuth
 // @Accept       multipart/form-data
 // @Produce      json
-// @Param        file formance file true "Arquivo de imagem (max 5MB, JPG/PNG/WebP/GIF)"
-// @Success      200 {object} map[string]interface{}
-// @Failure      400 {object} map[string]interface{}
+// @Param        file formData file true "Arquivo de imagem (max 5MB, JPG/PNG/WebP/GIF)"
+// @Success      200 {object} handler.uploadResponse
+// @Failure      400 {object} handler.errorResponse
 // @Router       /uploads/image [post]
 func (h *UploadHandler) UploadImage(c *gin.Context) {
 	file, header, err := c.Request.FormFile("file")

@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, ReactNode } from 'react';
 import { getFingerprint } from '@/lib/fingerprint';
+import { registerServiceWorker } from '@/lib/register-sw';
 
 interface User {
   id: string;
@@ -10,6 +11,8 @@ interface User {
   cpf?: string;
   role: 'BUYER' | 'ORGANIZER' | 'ADMIN';
   email_verified: boolean;
+  phone_number?: string;
+  phone_verified: boolean;
   trust_score: number;
   totp_enabled: boolean;
 }
@@ -18,6 +21,7 @@ interface AuthContextType {
   user: User | null;
   token: string | null;
   isLoading: boolean;
+  isVerified: boolean;
   login: (token: string, user: User) => void;
   logout: () => Promise<void>;
   updateUser: (user: User) => void;
@@ -60,6 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setIsLoading(false);
     getFingerprint();
+    registerServiceWorker();
   }, []);
 
   // Auto-logout when token expires while tab is open
@@ -117,8 +122,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem('user');
   }, [token]);
 
+  const isVerified = !!(user?.email_verified && user?.phone_verified);
+
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, token, isLoading, isVerified, login, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

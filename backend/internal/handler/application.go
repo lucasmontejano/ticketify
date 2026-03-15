@@ -24,7 +24,7 @@ func NewApplicationHandler(repo application.Repository, pool *pgxpool.Pool) *App
 // @Accept       json
 // @Produce      json
 // @Param        body body application.CreateRequest true "Dados da solicitação"
-// @Success      201 {object} map[string]interface{}
+// @Success      201 {object} handler.submitApplicationResponse
 // @Router       /organizer-applications [post]
 func (h *ApplicationHandler) SubmitApplication(c *gin.Context) {
 	userID := c.GetString("userID")
@@ -84,7 +84,7 @@ func (h *ApplicationHandler) SubmitApplication(c *gin.Context) {
 // @Tags         Organizer Applications
 // @Security     BearerAuth
 // @Produce      json
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.getApplicationResponse
 // @Router       /organizer-applications/me [get]
 func (h *ApplicationHandler) GetMyApplication(c *gin.Context) {
 	userID := c.GetString("userID")
@@ -110,7 +110,7 @@ func (h *ApplicationHandler) GetMyApplication(c *gin.Context) {
 // @Param        status query string false "Filtrar por status (PENDING, APPROVED, REJECTED)"
 // @Param        page query int false "Página" default(1)
 // @Param        per_page query int false "Itens por página" default(20)
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.listApplicationsResponse
 // @Router       /admin/organizer-applications [get]
 func (h *ApplicationHandler) ListApplications(c *gin.Context) {
 	page, perPage, offset := parsePagination(c)
@@ -136,7 +136,7 @@ func (h *ApplicationHandler) ListApplications(c *gin.Context) {
 // @Security     BearerAuth
 // @Produce      json
 // @Param        id path string true "ID da solicitação"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.messageResponse
 // @Router       /admin/organizer-applications/{id}/approve [put]
 func (h *ApplicationHandler) ApproveApplication(c *gin.Context) {
 	id := c.Param("id")
@@ -176,7 +176,7 @@ func (h *ApplicationHandler) ApproveApplication(c *gin.Context) {
 // @Produce      json
 // @Param        id path string true "ID da solicitação"
 // @Param        body body application.RejectRequest true "Motivo da rejeição"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.messageResponse
 // @Router       /admin/organizer-applications/{id}/reject [put]
 func (h *ApplicationHandler) RejectApplication(c *gin.Context) {
 	id := c.Param("id")

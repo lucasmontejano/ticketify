@@ -41,7 +41,7 @@ type Order struct {
 }
 
 type CreateOrderRequest struct {
-	EventID      string `json:"event_id" binding:"required"`
-	TicketTypeID string `json:"ticket_type_id" binding:"required"`
-	Quantity     int    `json:"quantity" binding:"required,min=1,max=4"`
+	EventID      string `json:"event_id" binding:"required" example:"550e8400-e29b-41d4-a716-446655440000"`
+	TicketTypeID string `json:"ticket_type_id" binding:"required" example:"660e8400-e29b-41d4-a716-446655440000"`
+	Quantity     int    `json:"quantity" binding:"required,min=1,max=4" example:"2"`
 }

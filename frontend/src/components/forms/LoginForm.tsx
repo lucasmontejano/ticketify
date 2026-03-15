@@ -28,8 +28,15 @@ export default function LoginForm() {
     setError('');
   };
 
-  const handleLoginSuccess = (data: { token: string; user: { id: string; name: string; email: string; role: 'BUYER' | 'ORGANIZER' | 'ADMIN'; email_verified: boolean; trust_score: number; totp_enabled: boolean } }) => {
+  const handleLoginSuccess = (data: { token: string; user: { id: string; name: string; email: string; role: 'BUYER' | 'ORGANIZER' | 'ADMIN'; email_verified: boolean; phone_verified: boolean; trust_score: number; totp_enabled: boolean } }) => {
     login(data.token, data.user);
+
+    // Redirect unverified users to verification page
+    if (!data.user.email_verified || !data.user.phone_verified) {
+      router.push('/verificar-conta');
+      return;
+    }
+
     if (data.user.role === 'ORGANIZER') {
       router.push('/dashboard');
     } else if (data.user.role === 'ADMIN') {

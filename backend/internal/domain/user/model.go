@@ -44,6 +44,8 @@ type UserResponse struct {
 	CPF           *string `json:"cpf,omitempty"`
 	Role          string  `json:"role"`
 	EmailVerified bool    `json:"email_verified"`
+	PhoneNumber   *string `json:"phone_number,omitempty"`
+	PhoneVerified bool    `json:"phone_verified"`
 	TrustScore    float64 `json:"trust_score"`
 	TOTPEnabled   bool    `json:"totp_enabled"`
 }
@@ -56,6 +58,8 @@ func (u *User) ToResponse() UserResponse {
 		CPF:           u.CPF,
 		Role:          u.Role,
 		EmailVerified: u.EmailVerified,
+		PhoneNumber:   u.PhoneNumber,
+		PhoneVerified: u.PhoneVerified,
 		TrustScore:    u.TrustScore,
 		TOTPEnabled:   u.TOTPEnabled,
 	}

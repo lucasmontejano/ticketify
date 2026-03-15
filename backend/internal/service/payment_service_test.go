@@ -70,13 +70,14 @@ func (m *mockOrderRepo) UpdateStatusAtomic(_ context.Context, id, expectedStatus
 }
 
 func (m *mockOrderRepo) UpdatePaymentInfo(_ context.Context, _, _, _ string) error { return nil }
-func (m *mockOrderRepo) ListStaleProcessing(_ context.Context, _ int) ([]*order.Order, error) {
+func (m *mockOrderRepo) ListStaleProcessing(_ context.Context) ([]*order.Order, error) {
 	return nil, nil
 }
 func (m *mockOrderRepo) ListConfirmedWithPayment(_ context.Context, _ int) ([]*order.Order, error) {
 	return nil, nil
 }
 func (m *mockOrderRepo) UpdatePaymentCheckInfo(_ context.Context, _ string) error { return nil }
+func (m *mockOrderRepo) ExpireOldProcessing(_ context.Context) (int64, error)    { return 0, nil }
 
 // ---------------------------------------------------------------------------
 // Mock: user.Repository
@@ -133,8 +134,10 @@ func (m *mockUserRepo) SetTOTPSecret(_ context.Context, _ string, _ string, _ []
 func (m *mockUserRepo) EnableTOTP(_ context.Context, _ string) error      { return nil }
 func (m *mockUserRepo) DisableTOTP(_ context.Context, _ string) error     { return nil }
 func (m *mockUserRepo) SetEmailVerified(_ context.Context, _ string) error { return nil }
-func (m *mockUserRepo) UpdateName(_ context.Context, _, _ string) error    { return nil }
-func (m *mockUserRepo) UpdatePassword(_ context.Context, _, _ string) error { return nil }
+func (m *mockUserRepo) UpdateName(_ context.Context, _, _ string) error        { return nil }
+func (m *mockUserRepo) UpdatePassword(_ context.Context, _, _ string) error   { return nil }
+func (m *mockUserRepo) SetPhoneVerified(_ context.Context, _ string) error    { return nil }
+func (m *mockUserRepo) UpdatePhoneNumber(_ context.Context, _, _ string) error { return nil }
 
 // ---------------------------------------------------------------------------
 // Helper to build a PaymentService for testing.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/ticketify/ticketify-api/internal/domain/order"
 	"github.com/ticketify/ticketify-api/internal/domain/tickettype"
@@ -57,6 +58,11 @@ func (s *PaymentService) CreatePreference(ctx context.Context, orderID, userID s
 		return nil, fmt.Errorf("pedido não está pendente")
 	}
 
+	// Block re-payment: if already PROCESSING, a preference was already created
+	if o.Status == order.StatusProcessing {
+		return nil, fmt.Errorf("pagamento já foi iniciado para este pedido. Aguarde a confirmação ou entre em contato com o suporte")
+	}
+
 	u, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil || u == nil {
 		return nil, fmt.Errorf("usuário não encontrado")
@@ -85,10 +91,89 @@ func (s *PaymentService) CreatePreference(ctx context.Context, orderID, userID s
 		return nil, err
 	}
 
-	// Update order status (only if still pending)
-	if o.Status == order.StatusPending {
-		if err := s.orderRepo.UpdateStatus(ctx, orderID, order.StatusProcessing); err != nil {
-			return nil, fmt.Errorf("erro ao atualizar status do pedido: %w", err)
+	if err := s.orderRepo.UpdateStatus(ctx, orderID, order.StatusProcessing); err != nil {
+		return nil, fmt.Errorf("erro ao atualizar status do pedido: %w", err)
+	}
+
+	return pref, nil
+}
+
+// CreateBundlePreference creates a single MercadoPago preference for multiple orders.
+// Uses pipe-separated order IDs as external_reference so the webhook can process all of them.
+// Stores the bundle ref in each order's payment_method field so the poller can find the payment.
+func (s *PaymentService) CreateBundlePreference(ctx context.Context, orderIDs []string, userID string) (*payment.PreferenceResponse, error) {
+	if len(orderIDs) == 0 {
+		return nil, fmt.Errorf("nenhum pedido informado")
+	}
+	if len(orderIDs) == 1 {
+		return s.CreatePreference(ctx, orderIDs[0], userID)
+	}
+
+	u, err := s.userRepo.FindByID(ctx, userID)
+	if err != nil || u == nil {
+		return nil, fmt.Errorf("usuário não encontrado")
+	}
+
+	var items []payment.BundleItem
+	var orders []*order.Order
+	for _, oid := range orderIDs {
+		o, err := s.orderRepo.FindByID(ctx, oid)
+		if err != nil {
+			return nil, fmt.Errorf("erro ao buscar pedido %s: %w", oid, err)
+		}
+		if o == nil {
+			return nil, fmt.Errorf("pedido não encontrado: %s", oid)
+		}
+		if o.UserID != userID {
+			return nil, fmt.Errorf("pedido %s não pertence ao usuário", oid)
+		}
+		if o.Status != order.StatusPending && o.Status != order.StatusProcessing {
+			return nil, fmt.Errorf("pedido %s não está pendente", oid)
+		}
+		// Block re-payment: if any order is already PROCESSING, payment was already initiated
+		if o.Status == order.StatusProcessing {
+			return nil, fmt.Errorf("pagamento já foi iniciado para o pedido #%s. Aguarde a confirmação ou entre em contato com o suporte", oid[:8])
+		}
+		orders = append(orders, o)
+
+		title := fmt.Sprintf("Ticketify - %d ingresso(s)", o.Quantity)
+		if tt, err := s.ticketTypeRepo.FindByID(ctx, o.TicketTypeID); err == nil && tt != nil {
+			title = fmt.Sprintf("Ticketify - %s (%dx)", tt.Name, o.Quantity)
+		}
+
+		items = append(items, payment.BundleItem{
+			Title:       title,
+			Description: fmt.Sprintf("Pedido #%s", oid[:8]),
+			Quantity:    o.Quantity,
+			UnitPrice:   o.Amount / float64(o.Quantity),
+		})
+	}
+
+	externalRef := strings.Join(orderIDs, "|")
+	firstOrderID := orderIDs[0]
+
+	pref, err := s.mpClient.CreateBundlePreference(ctx, &payment.BundlePreferenceRequest{
+		ExternalRef: externalRef,
+		Items:       items,
+		BuyerEmail:  u.Email,
+		BackURLs: payment.BackURLs{
+			Success: fmt.Sprintf("%s/payment/success?order_id=%s", s.frontendURL, firstOrderID),
+			Failure: fmt.Sprintf("%s/payment/failure?order_id=%s", s.frontendURL, firstOrderID),
+			Pending: fmt.Sprintf("%s/payment/pending?order_id=%s", s.frontendURL, firstOrderID),
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// Update all orders to PROCESSING and store bundle ref in payment_method
+	// so the poller can search MercadoPago by the full bundle external reference
+	for _, o := range orders {
+		if err := s.orderRepo.UpdateStatus(ctx, o.ID, order.StatusProcessing); err != nil {
+			slog.Error("CreateBundlePreference: erro ao atualizar status", "order_id", o.ID, "error", err)
+		}
+		if err := s.orderRepo.UpdatePaymentInfo(ctx, o.ID, "", externalRef); err != nil {
+			slog.Error("CreateBundlePreference: erro ao salvar bundle ref", "order_id", o.ID, "error", err)
 		}
 	}
 
@@ -96,7 +181,7 @@ func (s *PaymentService) CreatePreference(ctx context.Context, orderID, userID s
 }
 
 // LookupPayment fetches a payment from MercadoPago by its ID and returns
-// the payment info along with the external reference (order ID).
+// the payment info along with the external reference (order ID or pipe-separated IDs).
 // Used by the webhook handler to get the real status instead of trusting query params.
 func (s *PaymentService) LookupPayment(ctx context.Context, paymentID string) (*payment.PaymentInfo, string, error) {
 	info, err := s.mpClient.GetPayment(ctx, paymentID)
@@ -109,10 +194,12 @@ func (s *PaymentService) LookupPayment(ctx context.Context, paymentID string) (*
 		return nil, "", fmt.Errorf("pagamento %s sem referência externa", paymentID)
 	}
 
-	// Store the payment ID on the order
+	// Store the payment ID on all orders in the reference
 	mpID := fmt.Sprintf("%d", info.ID)
-	if err := s.orderRepo.UpdatePaymentInfo(ctx, extRef, mpID, ""); err != nil {
-		slog.Error("LookupPayment: erro ao salvar payment ID", "payment_id", mpID, "order_id", extRef, "error", err)
+	for _, oid := range strings.Split(extRef, "|") {
+		if err := s.orderRepo.UpdatePaymentInfo(ctx, oid, mpID, ""); err != nil {
+			slog.Error("LookupPayment: erro ao salvar payment ID", "payment_id", mpID, "order_id", oid, "error", err)
+		}
 	}
 
 	return info, extRef, nil
@@ -123,9 +210,24 @@ func (s *PaymentService) ProcessWebhook(ctx context.Context, action string, exte
 		return nil
 	}
 
-	o, err := s.orderRepo.FindByID(ctx, externalRef)
+	// Handle bundle references (pipe-separated order IDs)
+	orderIDs := strings.Split(externalRef, "|")
+	var firstErr error
+	for _, oid := range orderIDs {
+		if err := s.processWebhookForOrder(ctx, oid, paymentStatus); err != nil {
+			slog.Error("ProcessWebhook: erro ao processar pedido", "order_id", oid, "error", err)
+			if firstErr == nil {
+				firstErr = err
+			}
+		}
+	}
+	return firstErr
+}
+
+func (s *PaymentService) processWebhookForOrder(ctx context.Context, orderID string, paymentStatus string) error {
+	o, err := s.orderRepo.FindByID(ctx, orderID)
 	if err != nil || o == nil {
-		return fmt.Errorf("pedido não encontrado: %s", externalRef)
+		return fmt.Errorf("pedido não encontrado: %s", orderID)
 	}
 
 	// Idempotency: truly terminal states block all updates
@@ -148,7 +250,6 @@ func (s *PaymentService) ProcessWebhook(ctx context.Context, action string, exte
 			return err
 		}
 		if updated {
-			// Only generate tickets if we won the race
 			_, err = s.orderService.GenerateTickets(ctx, o)
 			return err
 		}

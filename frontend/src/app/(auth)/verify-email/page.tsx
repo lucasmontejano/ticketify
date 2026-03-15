@@ -28,7 +28,7 @@ function VerifyEmailContent() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Email verificado!</h1>
           <p className="text-gray-600 dark:text-gray-400 mb-4">Seu email foi confirmado com sucesso.</p>
-          <Link href="/profile">
+          <Link href="/verificar-conta">
             <Button className="w-full">Ir para o Perfil</Button>
           </Link>
         </div>
@@ -37,7 +37,7 @@ function VerifyEmailContent() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Erro na verificação</h1>
           <p className="text-gray-600 dark:text-gray-400 mb-4">Token inválido ou expirado.</p>
-          <Link href="/profile">
+          <Link href="/verificar-conta">
             <Button className="w-full">Ir para o Perfil</Button>
           </Link>
         </div>

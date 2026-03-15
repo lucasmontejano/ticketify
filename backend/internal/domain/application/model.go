@@ -30,15 +30,15 @@ type OrganizerApplication struct {
 }
 
 type CreateRequest struct {
-	Phone          string   `json:"phone" binding:"required"`
-	Description    string   `json:"description" binding:"required"`
-	SocialMediaURL *string  `json:"social_media_url"`
-	WebsiteURL     *string  `json:"website_url"`
-	City           string   `json:"city" binding:"required"`
-	State          string   `json:"state" binding:"required,len=2"`
+	Phone          string   `json:"phone" binding:"required" example:"+5511999999999"`
+	Description    string   `json:"description" binding:"required" example:"Produtor de eventos musicais há 5 anos"`
+	SocialMediaURL *string  `json:"social_media_url" example:"https://instagram.com/meuevento"`
+	WebsiteURL     *string  `json:"website_url" example:"https://meueventobr.com"`
+	City           string   `json:"city" binding:"required" example:"São Paulo"`
+	State          string   `json:"state" binding:"required,len=2" example:"SP"`
 	Categories     []string `json:"categories" binding:"required,min=1"`
 }
 
 type RejectRequest struct {
-	Reason string `json:"reason" binding:"required"`
+	Reason string `json:"reason" binding:"required" example:"Documentação insuficiente"`
 }

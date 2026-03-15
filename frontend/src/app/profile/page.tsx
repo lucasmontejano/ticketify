@@ -12,31 +12,22 @@ import { QRCodeSVG } from 'qrcode.react';
 
 function EmailVerificationBanner() {
   const { user } = useAuth();
-  const [sent, setSent] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
 
-  if (!user || user.email_verified) return null;
-
-  const handleSend = async () => {
-    setIsLoading(true);
-    try {
-      await api.auth.sendVerificationEmail();
-      setSent(true);
-    } catch { /* ignore */ }
-    finally { setIsLoading(false); }
-  };
+  if (!user || (user.email_verified && user.phone_verified)) return null;
 
   return (
     <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-400 px-4 py-3 rounded mb-6">
       <div className="flex items-center justify-between">
-        <p className="text-sm">Seu email ainda não foi verificado.</p>
-        {sent ? (
-          <span className="text-sm font-medium">Email enviado!</span>
-        ) : (
-          <button onClick={handleSend} disabled={isLoading} className="text-sm font-medium underline hover:no-underline">
-            {isLoading ? 'Enviando...' : 'Verificar agora'}
-          </button>
-        )}
+        <p className="text-sm">
+          {!user.email_verified && !user.phone_verified
+            ? 'Seu email e celular ainda não foram verificados.'
+            : !user.email_verified
+            ? 'Seu email ainda não foi verificado.'
+            : 'Seu celular ainda não foi verificado.'}
+        </p>
+        <Link href="/verificar-conta" className="text-sm font-medium underline hover:no-underline">
+          Verificar agora
+        </Link>
       </div>
     </div>
   );
@@ -402,6 +393,19 @@ export default function ProfilePage() {
                 )}
               </dd>
             </div>
+            {user.phone_number && (
+              <div>
+                <dt className="text-xs text-gray-500 dark:text-gray-400 uppercase">Celular</dt>
+                <dd className="text-gray-900 dark:text-gray-200 flex items-center gap-2">
+                  {user.phone_number}
+                  {user.phone_verified ? (
+                    <span className="text-xs bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 px-2 py-0.5 rounded">Verificado</span>
+                  ) : (
+                    <span className="text-xs bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 px-2 py-0.5 rounded">Pendente</span>
+                  )}
+                </dd>
+              </div>
+            )}
             <div>
               <dt className="text-xs text-gray-500 dark:text-gray-400 uppercase">Papel</dt>
               <dd>

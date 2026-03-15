@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
-import { isValidEmail, isValidCPF } from '@/lib/utils';
+import { isValidEmail, isValidCPF, isValidBrazilianPhone, phoneToE164, maskCPF, maskPhone } from '@/lib/utils';
 import { api, APIError } from '@/lib/api-client';
 
 export default function RegisterForm() {
@@ -13,6 +13,7 @@ export default function RegisterForm() {
     name: '',
     email: '',
     cpf: '',
+    phoneNumber: '',
     password: '',
     confirmPassword: '',
   });
@@ -20,12 +21,14 @@ export default function RegisterForm() {
   const [isLoading, setIsLoading] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
-    if (errors[e.target.name]) {
-      setErrors({ ...errors, [e.target.name]: '' });
+    const { name, value } = e.target;
+    let maskedValue = value;
+    if (name === 'cpf') maskedValue = maskCPF(value);
+    else if (name === 'phoneNumber') maskedValue = maskPhone(value);
+
+    setFormData({ ...formData, [name]: maskedValue });
+    if (errors[name]) {
+      setErrors({ ...errors, [name]: '' });
     }
   };
 
@@ -42,6 +45,10 @@ export default function RegisterForm() {
 
     if (!isValidCPF(formData.cpf)) {
       newErrors.cpf = 'CPF inválido';
+    }
+
+    if (!isValidBrazilianPhone(formData.phoneNumber)) {
+      newErrors.phoneNumber = 'Número de celular inválido';
     }
 
     if (formData.password.length < 8) {
@@ -71,6 +78,7 @@ export default function RegisterForm() {
         email: formData.email,
         cpf: formData.cpf.replace(/[^\d]/g, ''),
         password: formData.password,
+        phone_number: phoneToE164(formData.phoneNumber),
       });
 
       router.push('/login?registered=true');
@@ -118,6 +126,18 @@ export default function RegisterForm() {
         error={errors.cpf}
         placeholder="123.456.789-00"
         maxLength={14}
+        required
+      />
+
+      <Input
+        label="Celular"
+        name="phoneNumber"
+        type="tel"
+        value={formData.phoneNumber}
+        onChange={handleChange}
+        error={errors.phoneNumber}
+        placeholder="(11) 99999-9999"
+        maxLength={15}
         required
       />
 

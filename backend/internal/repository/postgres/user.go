@@ -20,13 +20,13 @@ func NewUserRepository(pool *pgxpool.Pool) *UserRepository {
 
 func (r *UserRepository) Create(ctx context.Context, u *user.User) error {
 	query := `
-		INSERT INTO users (name, email, password_hash, cpf, role, trust_score, registration_ip, registration_user_agent)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		INSERT INTO users (name, email, password_hash, cpf, role, trust_score, registration_ip, registration_user_agent, phone_number)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 		RETURNING id, created_at, updated_at`
 
 	return r.pool.QueryRow(ctx, query,
 		u.Name, u.Email, u.PasswordHash, u.CPF, u.Role,
-		u.TrustScore, u.RegistrationIP, u.RegistrationUA,
+		u.TrustScore, u.RegistrationIP, u.RegistrationUA, u.PhoneNumber,
 	).Scan(&u.ID, &u.CreatedAt, &u.UpdatedAt)
 }
 
@@ -223,6 +223,22 @@ func (r *UserRepository) UpdatePassword(ctx context.Context, userID, passwordHas
 	_, err := r.pool.Exec(ctx,
 		`UPDATE users SET password_hash = $2, password_changed_at = NOW(), updated_at = NOW() WHERE id = $1`,
 		userID, passwordHash,
+	)
+	return err
+}
+
+func (r *UserRepository) SetPhoneVerified(ctx context.Context, userID string) error {
+	_, err := r.pool.Exec(ctx,
+		`UPDATE users SET phone_verified = true, updated_at = NOW() WHERE id = $1`,
+		userID,
+	)
+	return err
+}
+
+func (r *UserRepository) UpdatePhoneNumber(ctx context.Context, userID, phone string) error {
+	_, err := r.pool.Exec(ctx,
+		`UPDATE users SET phone_number = $2, phone_verified = false, updated_at = NOW() WHERE id = $1`,
+		userID, phone,
 	)
 	return err
 }

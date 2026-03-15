@@ -64,6 +64,37 @@ func (r *TicketRepository) FindByID(ctx context.Context, id string) (*ticket.Tic
 	return t, nil
 }
 
+func (r *TicketRepository) FindByCode(ctx context.Context, code string) (*ticket.Ticket, error) {
+	query := `
+		SELECT t.id, t.order_id, t.event_id, t.user_id, t.ticket_type_id, t.code,
+			t.is_used, t.used_at, t.is_transferred, COALESCE(t.original_user_id, t.user_id),
+			t.created_at,
+			e.name, e.event_date, e.venue, e.city, e.state,
+			COALESCE(tt.name, '')
+		FROM tickets t
+		JOIN events e ON t.event_id = e.id
+		LEFT JOIN ticket_types tt ON t.ticket_type_id = tt.id
+		WHERE t.code = $1`
+
+	t := &ticket.Ticket{}
+	ev := &ticket.TicketEvent{}
+	err := r.pool.QueryRow(ctx, query, code).Scan(
+		&t.ID, &t.OrderID, &t.EventID, &t.UserID, &t.TicketTypeID, &t.Code,
+		&t.IsUsed, &t.UsedAt, &t.IsTransferred, &t.OriginalUserID,
+		&t.CreatedAt,
+		&ev.Name, &ev.EventDate, &ev.Venue, &ev.City, &ev.State,
+		&t.TicketTypeName,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	t.Event = ev
+	return t, nil
+}
+
 func (r *TicketRepository) ListByUser(ctx context.Context, userID string, params ticket.ListParams) ([]*ticket.Ticket, int, error) {
 	if params.Page < 1 {
 		params.Page = 1

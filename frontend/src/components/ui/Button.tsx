@@ -23,6 +23,7 @@ export default function Button({
   return (
     <button
       className={`${baseStyles} ${variants[variant]} ${className}`}
+      aria-disabled={props.disabled || undefined}
       {...props}
     >
       {children}

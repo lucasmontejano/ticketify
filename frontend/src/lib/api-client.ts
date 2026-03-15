@@ -104,6 +104,8 @@ interface AuthResponse {
     cpf?: string;
     role: 'BUYER' | 'ORGANIZER' | 'ADMIN';
     email_verified: boolean;
+    phone_number?: string;
+    phone_verified: boolean;
     trust_score: number;
     totp_enabled: boolean;
   };
@@ -118,6 +120,7 @@ interface RegisterData {
   email: string;
   cpf: string;
   password: string;
+  phone_number: string;
 }
 
 interface LoginData {
@@ -419,6 +422,17 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
       }),
+    sendPhoneVerification: () =>
+      apiRequest<{ message: string }>('/v1/auth/verify-phone/send', {
+        method: 'POST',
+      }),
+    verifyPhone: (code: string) =>
+      apiRequest<{ message: string }>('/v1/auth/verify-phone', {
+        method: 'POST',
+        body: JSON.stringify({ code }),
+      }),
+    getVerificationStatus: () =>
+      apiRequest<{ email_verified: boolean; phone_verified: boolean; phone_number?: string }>('/v1/auth/verification-status'),
   },
 
   events: {
@@ -505,8 +519,13 @@ export const api = {
     getById: (id: string) =>
       apiRequest<{ ticket: Ticket }>(`/v1/tickets/${id}`),
     validate: (id: string) =>
-      apiRequest<{ valid: boolean; ticket: Ticket }>(`/v1/tickets/${id}/validate`, {
+      apiRequest<{ valid: boolean; ticket: Ticket; message: string }>(`/v1/tickets/${id}/validate`, {
         method: 'POST',
+      }),
+    validateByCode: (qrData: string) =>
+      apiRequest<{ valid: boolean; ticket: Ticket; message: string }>('/v1/tickets/validate-by-code', {
+        method: 'POST',
+        body: JSON.stringify({ qr_data: qrData }),
       }),
     transfer: (id: string, cpf: string) =>
       apiRequest<{ transfer: unknown; message: string }>(`/v1/tickets/${id}/transfer`, {
@@ -520,6 +539,11 @@ export const api = {
     createPreference: (orderId: string) =>
       apiRequest<{ init_point: string }>(`/v1/payments/preference/${orderId}`, {
         method: 'POST',
+      }),
+    createBundlePreference: (orderIds: string[]) =>
+      apiRequest<{ init_point: string }>(`/v1/payments/bundle-preference`, {
+        method: 'POST',
+        body: JSON.stringify({ order_ids: orderIds }),
       }),
   },
 

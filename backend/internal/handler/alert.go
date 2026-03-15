@@ -23,13 +23,13 @@ func NewAlertHandler(pool *pgxpool.Pool) *AlertHandler {
 // @Produce      json
 // @Param        severity query string false "Filtro por severidade (INFO, WARNING, CRITICAL)"
 // @Param        acknowledged query string false "Filtro por status (true/false)"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.listAlertsResponse
 // @Router       /admin/alerts [get]
 func (h *AlertHandler) ListAlerts(c *gin.Context) {
 	severity := c.Query("severity")
 	acknowledged := c.Query("acknowledged")
 
-	query := `SELECT id, type, severity, title, message, metadata, acknowledged, acknowledged_by, acknowledged_at, created_at
+	query := `SELECT id::text, type, severity, title, message, metadata, acknowledged, acknowledged_by::text, acknowledged_at, created_at
 		FROM alerts WHERE 1=1`
 	args := []interface{}{}
 	argN := 1
@@ -80,7 +80,7 @@ func (h *AlertHandler) ListAlerts(c *gin.Context) {
 // @Security     BearerAuth
 // @Produce      json
 // @Param        id path string true "ID do alerta"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.messageResponse
 // @Router       /admin/alerts/{id}/acknowledge [post]
 func (h *AlertHandler) AcknowledgeAlert(c *gin.Context) {
 	alertID := c.Param("id")
@@ -107,7 +107,7 @@ func (h *AlertHandler) AcknowledgeAlert(c *gin.Context) {
 // @Tags         Admin
 // @Security     BearerAuth
 // @Produce      json
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.alertCountResponse
 // @Router       /admin/alerts/count [get]
 func (h *AlertHandler) GetUnacknowledgedCount(c *gin.Context) {
 	var count int

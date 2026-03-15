@@ -81,18 +81,18 @@ export default function DashboardPage() {
             {events.map(event => (
               <Link key={event.id} href={`/dashboard/events/${event.id}`}>
                 <Card className="hover:shadow-lg transition-shadow cursor-pointer">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="font-bold text-gray-900 dark:text-white">{event.name}</h3>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="font-bold text-gray-900 dark:text-white truncate">{event.name}</h3>
                       <p className="text-sm text-gray-500 dark:text-gray-400">
                         {event.city}, {event.state} — {new Date(event.event_date).toLocaleDateString('pt-BR')}
                       </p>
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm text-gray-500 dark:text-gray-400">
+                    <div className="flex items-center gap-3 sm:text-right sm:flex-col sm:items-end sm:gap-1">
+                      <p className="text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
                         {event.total_tickets - event.available_tickets}/{event.total_tickets} vendidos
                       </p>
-                      <span className={`inline-block px-2 py-1 rounded text-xs font-medium ${
+                      <span className={`inline-block px-2 py-1 rounded text-xs font-medium whitespace-nowrap ${
                         event.is_active
                           ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
                           : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'

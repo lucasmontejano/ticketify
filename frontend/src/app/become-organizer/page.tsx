@@ -111,7 +111,7 @@ export default function BecomeOrganizerPage() {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-950 py-12">
         <div className="container mx-auto px-4 max-w-2xl">
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-6">Ser Organizador</h1>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-6">Se Tornar um Organizador</h1>
           <Card>
             <div className="space-y-4">
               <div className="flex items-center gap-3">
@@ -170,7 +170,7 @@ export default function BecomeOrganizerPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 py-12">
       <div className="container mx-auto px-4 max-w-2xl">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Ser Organizador</h1>
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Se tornar um Organizador</h1>
         <p className="text-gray-600 dark:text-gray-400 mb-8">
           Preencha o formulário abaixo para solicitar acesso como organizador de eventos na Ticketify.
         </p>

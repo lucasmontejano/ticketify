@@ -3,32 +3,10 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { api, type Order } from '@/lib/api-client';
+import { api, type Ticket } from '@/lib/api-client';
 import { useAuth } from '@/contexts/AuthContext';
 import Card from '@/components/ui/Card';
-
-const statusLabels: Record<string, { label: string; color: string }> = {
-  PENDING: { label: 'Aguardando Pagamento', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400' },
-  PROCESSING: { label: 'Processando', color: 'bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-400' },
-  CONFIRMED: { label: 'Confirmado', color: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' },
-  REJECTED: { label: 'Rejeitado', color: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400' },
-  CANCELLED: { label: 'Cancelado', color: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-400' },
-  REFUNDED: { label: 'Reembolsado', color: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400' },
-  CHARGEBACK: { label: 'Chargeback', color: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400' },
-};
-
-type StatusFilter = 'ALL' | 'CONFIRMED' | 'PENDING' | 'CANCELLED';
-
-const statusFilters: { key: StatusFilter; label: string; statuses: string[] }[] = [
-  { key: 'ALL', label: 'Todos', statuses: [] },
-  { key: 'CONFIRMED', label: 'Confirmados', statuses: ['CONFIRMED'] },
-  { key: 'PENDING', label: 'Pendentes', statuses: ['PENDING', 'PROCESSING'] },
-  { key: 'CANCELLED', label: 'Cancelados', statuses: ['CANCELLED', 'REJECTED', 'REFUNDED', 'CHARGEBACK'] },
-];
-
-function formatPrice(price: number): string {
-  return price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-}
+import Button from '@/components/ui/Button';
 
 function formatEventDate(dateStr?: string): string {
   if (!dateStr) return '';
@@ -37,40 +15,63 @@ function formatEventDate(dateStr?: string): string {
   });
 }
 
-function getSecondaryStatus(order: Order): { label: string; color: string } | null {
-  const eventPassed = order.event_date ? new Date(order.event_date) < new Date() : false;
+type TicketFilter = 'ALL' | 'UPCOMING' | 'PAST' | 'USED';
 
-  if (order.status === 'CONFIRMED' && eventPassed) {
-    return { label: 'Evento realizado', color: 'text-gray-500 dark:text-gray-400' };
-  }
-  if (order.status === 'CONFIRMED' && !eventPassed) {
-    return { label: 'Aguardando evento', color: 'text-green-600 dark:text-green-400' };
-  }
-  if (order.status === 'CANCELLED') {
-    return { label: 'Pedido cancelado', color: 'text-gray-500 dark:text-gray-400' };
-  }
-  if (order.status === 'REJECTED') {
-    return { label: 'Pagamento rejeitado', color: 'text-red-500 dark:text-red-400' };
-  }
-  if (order.status === 'REFUNDED') {
-    return { label: 'Valor reembolsado', color: 'text-purple-500 dark:text-purple-400' };
-  }
-  if (order.status === 'CHARGEBACK') {
-    return { label: 'Ingressos invalidados', color: 'text-red-500 dark:text-red-400' };
-  }
-  if (order.status === 'PENDING' && eventPassed) {
-    return { label: 'Evento já ocorreu', color: 'text-amber-500 dark:text-amber-400' };
-  }
-  return null;
+function TicketCard({ ticket }: { ticket: Ticket }) {
+  const eventDate = ticket.event?.event_date ? new Date(ticket.event.event_date) : null;
+  const isPast = eventDate ? eventDate < new Date() : false;
+
+  return (
+    <Link href={`/tickets/${ticket.id}`}>
+      <Card className="hover:shadow-lg transition-shadow cursor-pointer">
+        <div className="flex gap-4">
+          <div className="flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center">
+            <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
+            </svg>
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="font-bold text-gray-900 dark:text-white truncate">{ticket.event?.name || 'Evento'}</h3>
+                {ticket.event?.event_date && (
+                  <p className="text-sm text-violet-600 dark:text-violet-400 font-medium">{formatEventDate(ticket.event.event_date)}</p>
+                )}
+                {ticket.event?.venue && (
+                  <p className="text-sm text-gray-500 dark:text-gray-400 truncate">
+                    {[ticket.event.venue, ticket.event.city, ticket.event.state].filter(Boolean).join(', ')}
+                  </p>
+                )}
+              </div>
+              <div className="flex-shrink-0 text-right">
+                {ticket.is_used ? (
+                  <span className="inline-block px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-400">Utilizado</span>
+                ) : isPast ? (
+                  <span className="inline-block px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400">Evento realizado</span>
+                ) : (
+                  <span className="inline-block px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">Ativo</span>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center justify-between mt-2">
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                {ticket.ticket_type_name || 'Ingresso'} &middot; #{ticket.code.slice(0, 8)}
+              </p>
+            </div>
+          </div>
+        </div>
+      </Card>
+    </Link>
+  );
 }
 
-export default function OrdersPage() {
+export default function TicketsPage() {
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [tickets, setTickets] = useState<Ticket[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+  const [filter, setFilter] = useState<TicketFilter>('ALL');
 
   useEffect(() => {
     if (authLoading) return;
@@ -78,40 +79,59 @@ export default function OrdersPage() {
       router.push('/login');
       return;
     }
-    async function fetchOrders() {
+    async function fetchTickets() {
       try {
-        const data = await api.orders.listMine();
-        setOrders(data.orders || []);
+        const data = await api.tickets.listMine({ per_page: 100 });
+        setTickets(data.tickets || []);
       } catch {
-        setOrders([]);
+        setTickets([]);
       } finally {
         setIsLoading(false);
       }
     }
-    fetchOrders();
+    fetchTickets();
   }, [user, authLoading, router]);
 
-  const filteredOrders = useMemo(() => {
-    let result = orders;
+  const filteredTickets = useMemo(() => {
+    const now = new Date();
+    let result = tickets;
 
-    // Filter by status
-    const activeFilter = statusFilters.find(f => f.key === statusFilter);
-    if (activeFilter && activeFilter.statuses.length > 0) {
-      result = result.filter(o => activeFilter.statuses.includes(o.status));
+    switch (filter) {
+      case 'UPCOMING':
+        result = result.filter(t => {
+          const eventDate = t.event?.event_date ? new Date(t.event.event_date) : null;
+          return !t.is_used && eventDate && eventDate >= now;
+        });
+        break;
+      case 'PAST':
+        result = result.filter(t => {
+          const eventDate = t.event?.event_date ? new Date(t.event.event_date) : null;
+          return eventDate && eventDate < now;
+        });
+        break;
+      case 'USED':
+        result = result.filter(t => t.is_used);
+        break;
     }
 
-    // Filter by search text
     if (search.trim()) {
       const term = search.trim().toLowerCase();
-      result = result.filter(o =>
-        (o.event_name && o.event_name.toLowerCase().includes(term)) ||
-        (o.event_venue && o.event_venue.toLowerCase().includes(term)) ||
-        o.id.toLowerCase().includes(term)
+      result = result.filter(t =>
+        (t.event?.name && t.event.name.toLowerCase().includes(term)) ||
+        (t.event?.venue && t.event.venue.toLowerCase().includes(term)) ||
+        t.code.toLowerCase().includes(term)
       );
     }
 
     return result;
-  }, [orders, statusFilter, search]);
+  }, [tickets, filter, search]);
+
+  const filters: { key: TicketFilter; label: string }[] = [
+    { key: 'ALL', label: 'Todos' },
+    { key: 'UPCOMING', label: 'Próximos' },
+    { key: 'PAST', label: 'Anteriores' },
+    { key: 'USED', label: 'Utilizados' },
+  ];
 
   if (authLoading || isLoading) {
     return (
@@ -128,129 +148,73 @@ export default function OrdersPage() {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
       <div className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
         <div className="container mx-auto px-4 py-8">
-          <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-2">Meus Ingressos</h1>
-          <p className="text-gray-600 dark:text-gray-400 text-lg">Acompanhe seus pedidos e ingressos</p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-2">Meus Ingressos</h1>
+              <p className="text-gray-600 dark:text-gray-400 text-lg">Seus ingressos confirmados</p>
+            </div>
+            <Link href="/compras">
+              <Button variant="secondary" className="text-sm">
+                Minhas Compras
+              </Button>
+            </Link>
+          </div>
         </div>
       </div>
 
       <div className="container mx-auto px-4 py-8">
         <div className="max-w-3xl mx-auto">
-          {orders.length === 0 ? (
+          {tickets.length === 0 ? (
             <Card className="text-center py-12">
-              <div className="text-5xl mb-4">🎫</div>
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Nenhum pedido encontrado</h2>
-              <p className="text-gray-600 dark:text-gray-400 mb-6">Você ainda não comprou nenhum ingresso.</p>
-              <Link href="/events">
-                <button className="px-6 py-2 bg-violet-600 text-white rounded-lg font-medium hover:bg-violet-700">
-                  Ver Eventos
-                </button>
-              </Link>
+              <div className="w-16 h-16 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
+                </svg>
+              </div>
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Nenhum ingresso encontrado</h2>
+              <p className="text-gray-600 dark:text-gray-400 mb-6">Você ainda não possui ingressos confirmados.</p>
+              <div className="flex gap-3 justify-center">
+                <Link href="/events">
+                  <Button>Explorar Eventos</Button>
+                </Link>
+                <Link href="/compras">
+                  <Button variant="secondary">Ver Compras</Button>
+                </Link>
+              </div>
             </Card>
           ) : (
             <>
-              {/* Search and filters */}
               <div className="mb-6 space-y-4">
                 <div className="relative">
                   <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                   </svg>
-                  <input
-                    type="text"
-                    placeholder="Buscar por nome do evento ou local..."
-                    value={search}
-                    onChange={e => setSearch(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent"
-                  />
+                  <input type="text" placeholder="Buscar por nome do evento ou local..." value={search} onChange={e => setSearch(e.target.value)}
+                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent" />
                 </div>
                 <div className="flex gap-2 flex-wrap">
-                  {statusFilters.map(filter => (
-                    <button
-                      key={filter.key}
-                      onClick={() => setStatusFilter(filter.key)}
+                  {filters.map(f => (
+                    <button key={f.key} onClick={() => setFilter(f.key)}
                       className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
-                        statusFilter === filter.key
+                        filter === f.key
                           ? 'bg-violet-600 text-white'
                           : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
-                      }`}
-                    >
-                      {filter.label}
+                      }`}>
+                      {f.label}
                     </button>
                   ))}
                 </div>
               </div>
 
-              {filteredOrders.length === 0 ? (
+              {filteredTickets.length === 0 ? (
                 <Card className="text-center py-8">
-                  <p className="text-gray-500 dark:text-gray-400">Nenhum pedido encontrado com os filtros selecionados.</p>
+                  <p className="text-gray-500 dark:text-gray-400">Nenhum ingresso encontrado com os filtros selecionados.</p>
                 </Card>
               ) : (
                 <div className="space-y-4">
-                  {filteredOrders.map(order => {
-                    const status = statusLabels[order.status] || { label: order.status, color: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-400' };
-                    const secondary = getSecondaryStatus(order);
-                    const location = [order.event_venue, order.event_city, order.event_state].filter(Boolean).join(', ');
-                    return (
-                      <Link key={order.id} href={`/orders/${order.id}`}>
-                        <Card className="hover:shadow-lg transition-shadow cursor-pointer">
-                          <div className="flex gap-4">
-                            {/* Event image or placeholder */}
-                            <div className="flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden">
-                              {order.event_image_url ? (
-                                <img
-                                  src={order.event_image_url}
-                                  alt={order.event_name || 'Evento'}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <div className="w-full h-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center">
-                                  <span className="text-2xl">🎫</span>
-                                </div>
-                              )}
-                            </div>
-
-                            {/* Order info */}
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <h3 className="font-bold text-gray-900 dark:text-white truncate">
-                                    {order.event_name || 'Evento'}
-                                  </h3>
-                                  {order.event_date && (
-                                    <p className="text-sm text-violet-600 dark:text-violet-400 font-medium">
-                                      {formatEventDate(order.event_date)}
-                                    </p>
-                                  )}
-                                  {location && (
-                                    <p className="text-sm text-gray-500 dark:text-gray-400 truncate">
-                                      {location}
-                                    </p>
-                                  )}
-                                </div>
-                                <div className="flex-shrink-0 text-right">
-                                  <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${status.color}`}>
-                                    {status.label}
-                                  </span>
-                                  {secondary && (
-                                    <p className={`text-xs mt-1 ${secondary.color}`}>
-                                      {secondary.label}
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-                              <div className="flex items-center justify-between mt-2">
-                                <p className="text-sm text-gray-500 dark:text-gray-400">
-                                  {order.quantity}x {order.ticket_type_name || 'Ingresso'} &middot; Pedido #{order.id.slice(0, 8)}
-                                </p>
-                                <p className="text-lg font-bold text-gray-900 dark:text-white">
-                                  {formatPrice(order.amount)}
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        </Card>
-                      </Link>
-                    );
-                  })}
+                  {filteredTickets.map(ticket => (
+                    <TicketCard key={ticket.id} ticket={ticket} />
+                  ))}
                 </div>
               )}
             </>

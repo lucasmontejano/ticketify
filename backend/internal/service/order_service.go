@@ -6,11 +6,13 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/ticketify/ticketify-api/internal/domain/event"
 	"github.com/ticketify/ticketify-api/internal/domain/order"
 	"github.com/ticketify/ticketify-api/internal/domain/ticket"
 	"github.com/ticketify/ticketify-api/internal/domain/tickettype"
+	"github.com/ticketify/ticketify-api/internal/domain/user"
 )
 
 type OrderService struct {
@@ -18,6 +20,8 @@ type OrderService struct {
 	ticketRepo       ticket.Repository
 	eventRepo        event.Repository
 	ticketTypeRepo   tickettype.Repository
+	userRepo         user.Repository
+	emailService     *EmailService
 	waitlistService  *WaitlistService
 	salesHub         *SalesHub
 }
@@ -29,6 +33,11 @@ func NewOrderService(orderRepo order.Repository, ticketRepo ticket.Repository, e
 		eventRepo:      eventRepo,
 		ticketTypeRepo: ticketTypeRepo,
 	}
+}
+
+func (s *OrderService) SetEmailService(es *EmailService, ur user.Repository) {
+	s.emailService = es
+	s.userRepo = ur
 }
 
 func (s *OrderService) SetWaitlistService(ws *WaitlistService) {
@@ -132,12 +141,16 @@ func (s *OrderService) GenerateTickets(ctx context.Context, o *order.Order) ([]*
 		tickets = append(tickets, t)
 	}
 
+	// Fetch event and ticket type info for SSE + email
+	var ev *event.Event
+	var ttName string
+	if tt, err := s.ticketTypeRepo.FindByID(ctx, o.TicketTypeID); err == nil && tt != nil {
+		ttName = tt.Name
+	}
+	ev, _ = s.eventRepo.FindByID(ctx, o.EventID)
+
 	// Publish sale event to SSE subscribers
 	if s.salesHub != nil {
-		ttName := ""
-		if tt, err := s.ticketTypeRepo.FindByID(ctx, o.TicketTypeID); err == nil && tt != nil {
-			ttName = tt.Name
-		}
 		s.salesHub.Publish(SaleEvent{
 			EventID:    o.EventID,
 			OrderID:    o.ID,
@@ -145,6 +158,11 @@ func (s *OrderService) GenerateTickets(ctx context.Context, o *order.Order) ([]*
 			Amount:     o.Amount,
 			TicketType: ttName,
 		})
+	}
+
+	// Send confirmation emails asynchronously
+	if s.emailService != nil && s.userRepo != nil {
+		go s.sendConfirmationEmails(o, ev, ttName, tickets)
 	}
 
 	return tickets, nil
@@ -226,4 +244,36 @@ func (s *OrderService) CancelOrder(ctx context.Context, orderID, userID string) 
 	}
 
 	return nil
+}
+
+// sendConfirmationEmails sends order and ticket confirmation emails.
+// Runs in a goroutine — errors are logged, never propagated.
+func (s *OrderService) sendConfirmationEmails(o *order.Order, ev *event.Event, ttName string, tickets []*ticket.Ticket) {
+	ctx := context.Background()
+
+	u, err := s.userRepo.FindByID(ctx, o.UserID)
+	if err != nil || u == nil {
+		slog.Error("sendConfirmationEmails: usuário não encontrado", "user_id", o.UserID, "error", err)
+		return
+	}
+
+	// Build event details for the email
+	eventName := "Evento"
+	eventDate := ""
+	eventVenue := ""
+	if ev != nil {
+		eventName = ev.Name
+		eventDate = ev.EventDate.Format("02/01/2006 às 15:04")
+		eventVenue = fmt.Sprintf("%s - %s/%s", ev.Venue, ev.City, ev.State)
+	}
+
+	// 1. Order confirmation email
+	s.emailService.SendOrderConfirmationDetailed(u.Email, o.ID, o.Amount, eventName, eventDate, eventVenue, ttName, o.Quantity)
+
+	// 2. Ticket emails — one per ticket with individual code
+	for _, t := range tickets {
+		s.emailService.SendTicketEmail(u.Email, eventName, t.Code)
+		// Small delay between emails to avoid SMTP rate limits
+		time.Sleep(200 * time.Millisecond)
+	}
 }

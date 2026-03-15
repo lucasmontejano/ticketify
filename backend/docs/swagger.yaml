@@ -1,4 +1,1175 @@
 basePath: /v1
+definitions:
+  application.CreateRequest:
+    properties:
+      categories:
+        items:
+          type: string
+        minItems: 1
+        type: array
+      city:
+        example: São Paulo
+        type: string
+      description:
+        example: Produtor de eventos musicais há 5 anos
+        type: string
+      phone:
+        example: "+5511999999999"
+        type: string
+      social_media_url:
+        example: https://instagram.com/meuevento
+        type: string
+      state:
+        example: SP
+        type: string
+      website_url:
+        example: https://meueventobr.com
+        type: string
+    required:
+    - categories
+    - city
+    - description
+    - phone
+    - state
+    type: object
+  application.RejectRequest:
+    properties:
+      reason:
+        example: Documentação insuficiente
+        type: string
+    required:
+    - reason
+    type: object
+  event.CreateEventRequest:
+    properties:
+      category:
+        example: show
+        type: string
+      city:
+        example: Rio de Janeiro
+        type: string
+      description:
+        example: O maior festival de música do Brasil
+        type: string
+      event_date:
+        example: "2026-09-15T18:00:00Z"
+        type: string
+      image_url:
+        example: https://exemplo.com/imagem.jpg
+        type: string
+      name:
+        example: Rock in Rio 2026
+        type: string
+      price:
+        example: 150
+        type: number
+      state:
+        example: RJ
+        type: string
+      ticket_types:
+        items:
+          $ref: '#/definitions/event.TicketTypeInput'
+        type: array
+      total_tickets:
+        example: 500
+        type: integer
+      turnstile_token:
+        example: 0.abc123
+        type: string
+      venue:
+        example: Parque Olímpico
+        type: string
+    required:
+    - category
+    - city
+    - description
+    - event_date
+    - name
+    - state
+    - venue
+    type: object
+  event.TicketTypeInput:
+    properties:
+      description:
+        example: Acesso à pista
+        type: string
+      name:
+        example: Pista
+        type: string
+      price:
+        example: 150
+        minimum: 0
+        type: number
+      sort_order:
+        example: 0
+        type: integer
+      total_quantity:
+        example: 400
+        minimum: 1
+        type: integer
+    required:
+    - name
+    - price
+    - total_quantity
+    type: object
+  event.UpdateEventRequest:
+    properties:
+      category:
+        example: show
+        type: string
+      city:
+        example: Rio de Janeiro
+        type: string
+      description:
+        example: Festival atualizado
+        type: string
+      event_date:
+        example: "2026-09-16T18:00:00Z"
+        type: string
+      image_url:
+        example: https://exemplo.com/imagem.jpg
+        type: string
+      is_active:
+        example: true
+        type: boolean
+      name:
+        example: Rock in Rio 2026
+        type: string
+      price:
+        example: 180
+        type: number
+      state:
+        example: RJ
+        type: string
+      total_tickets:
+        example: 600
+        type: integer
+      venue:
+        example: Parque Olímpico
+        type: string
+    type: object
+  handler.adminListOrdersResponse:
+    properties:
+      orders:
+        items:
+          $ref: '#/definitions/handler.adminOrderSwagger'
+        type: array
+      page:
+        example: 1
+        type: integer
+      per_page:
+        example: 20
+        type: integer
+      total:
+        example: 3200
+        type: integer
+    type: object
+  handler.adminOrderSwagger:
+    properties:
+      amount:
+        example: 300
+        type: number
+      created_at:
+        example: "2026-01-15T10:30:00Z"
+        type: string
+      event_id:
+        example: 660e8400-e29b-41d4-a716-446655440000
+        type: string
+      fraud_score:
+        example: 15
+        type: number
+      id:
+        example: 880e8400-e29b-41d4-a716-446655440000
+        type: string
+      is_high_risk:
+        example: false
+        type: boolean
+      quantity:
+        example: 2
+        type: integer
+      status:
+        example: CONFIRMED
+        type: string
+      user_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
+  handler.adminUserDetailSwagger:
+    properties:
+      created_at:
+        example: "2026-01-15T10:30:00Z"
+        type: string
+      email:
+        example: joao@email.com
+        type: string
+      fraud_flags:
+        example: 0
+        type: integer
+      id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      is_blocked:
+        example: false
+        type: boolean
+      name:
+        example: João Silva
+        type: string
+      role:
+        example: BUYER
+        type: string
+      trust_score:
+        example: 50
+        type: number
+      updated_at:
+        example: "2026-01-16T08:00:00Z"
+        type: string
+    type: object
+  handler.adminUserSwagger:
+    properties:
+      created_at:
+        example: "2026-01-15T10:30:00Z"
+        type: string
+      email:
+        example: joao@email.com
+        type: string
+      fraud_flags:
+        example: 0
+        type: integer
+      id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      is_blocked:
+        example: false
+        type: boolean
+      name:
+        example: João Silva
+        type: string
+      role:
+        example: BUYER
+        type: string
+      trust_score:
+        example: 50
+        type: number
+    type: object
+  handler.alertCountResponse:
+    properties:
+      count:
+        example: 3
+        type: integer
+    type: object
+  handler.alertSwagger:
+    properties:
+      acknowledged:
+        example: false
+        type: boolean
+      acknowledged_at:
+        example: "2026-01-15T11:00:00Z"
+        type: string
+      acknowledged_by:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      created_at:
+        example: "2026-01-15T10:30:00Z"
+        type: string
+      id:
+        example: dd0e8400-e29b-41d4-a716-446655440000
+        type: string
+      message:
+        example: Detectado aumento de 300% em tentativas de fraude na última hora.
+        type: string
+      severity:
+        example: WARNING
+        type: string
+      title:
+        example: Pico de atividade suspeita
+        type: string
+      type:
+        example: FRAUD_SPIKE
+        type: string
+    type: object
+  handler.applicationSwagger:
+    properties:
+      city:
+        example: São Paulo
+        type: string
+      created_at:
+        example: "2026-01-15T10:30:00Z"
+        type: string
+      description:
+        example: Produtor de eventos musicais há 5 anos
+        type: string
+      id:
+        example: ee0e8400-e29b-41d4-a716-446655440000
+        type: string
+      phone:
+        example: "+5511999999999"
+        type: string
+      social_media_url:
+        example: https://instagram.com/meuevento
+        type: string
+      state:
+        example: SP
+        type: string
+      status:
+        example: PENDING
+        type: string
+      user_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      website_url:
+        example: https://meueventobr.com
+        type: string
+    type: object
+  handler.attendeeSwagger:
+    properties:
+      code:
+        example: TKT-A1B2C3D4
+        type: string
+      email:
+        example: maria@email.com
+        type: string
+      is_used:
+        example: false
+        type: boolean
+      name:
+        example: Maria Santos
+        type: string
+      ticket_id:
+        example: 990e8400-e29b-41d4-a716-446655440000
+        type: string
+      used_at:
+        example: "2026-09-15T20:00:00Z"
+        type: string
+    type: object
+  handler.attendeesResponse:
+    properties:
+      attendees:
+        items:
+          $ref: '#/definitions/handler.attendeeSwagger'
+        type: array
+    type: object
+  handler.auditLogSwagger:
+    properties:
+      action:
+        example: BLOCK_USER
+        type: string
+      admin_name:
+        example: Admin User
+        type: string
+      admin_user_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      created_at:
+        example: "2026-01-15T10:30:00Z"
+        type: string
+      entity_id:
+        example: 660e8400-e29b-41d4-a716-446655440000
+        type: string
+      entity_type:
+        example: USER
+        type: string
+      id:
+        example: cc0e8400-e29b-41d4-a716-446655440000
+        type: string
+      ip_address:
+        example: 192.168.1.1
+        type: string
+    type: object
+  handler.auditLogsResponse:
+    properties:
+      audit_logs:
+        items:
+          $ref: '#/definitions/handler.auditLogSwagger'
+        type: array
+      page:
+        example: 1
+        type: integer
+      per_page:
+        example: 20
+        type: integer
+      total:
+        example: 100
+        type: integer
+    type: object
+  handler.blockUserRequest:
+    properties:
+      reason:
+        example: Fraude detectada
+        type: string
+    type: object
+  handler.changePasswordRequest:
+    properties:
+      current_password:
+        example: Senha123
+        type: string
+      new_password:
+        example: NovaSenha456
+        minLength: 8
+        type: string
+    required:
+    - current_password
+    - new_password
+    type: object
+  handler.codeRequest:
+    properties:
+      code:
+        example: "123456"
+        type: string
+    required:
+    - code
+    type: object
+  handler.createPreferenceResponse:
+    properties:
+      id:
+        example: 123456789-abcdef
+        type: string
+      init_point:
+        example: https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=123456789-abcdef
+        type: string
+    type: object
+  handler.emailRequest:
+    properties:
+      email:
+        example: joao@email.com
+        type: string
+    required:
+    - email
+    type: object
+  handler.errorResponse:
+    properties:
+      error:
+        example: Dados inválidos.
+        type: string
+    type: object
+  handler.eventStatsResponse:
+    properties:
+      stats:
+        $ref: '#/definitions/handler.eventStatsSwagger'
+    type: object
+  handler.eventStatsSwagger:
+    properties:
+      revenue:
+        example: 18000
+        type: number
+      tickets_sold:
+        example: 150
+        type: integer
+      total_orders:
+        example: 120
+        type: integer
+    type: object
+  handler.eventSwagger:
+    properties:
+      available_tickets:
+        example: 350
+        type: integer
+      category:
+        example: show
+        type: string
+      city:
+        example: Rio de Janeiro
+        type: string
+      created_at:
+        example: "2026-01-15T10:30:00Z"
+        type: string
+      description:
+        example: O maior festival de música do Brasil
+        type: string
+      event_date:
+        example: "2026-09-15T18:00:00Z"
+        type: string
+      id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      image_url:
+        example: https://exemplo.com/imagem.jpg
+        type: string
+      is_active:
+        example: true
+        type: boolean
+      name:
+        example: Rock in Rio 2026
+        type: string
+      organizer_id:
+        example: 660e8400-e29b-41d4-a716-446655440000
+        type: string
+      price:
+        example: 150
+        type: number
+      state:
+        example: RJ
+        type: string
+      total_tickets:
+        example: 500
+        type: integer
+      venue:
+        example: Parque Olímpico
+        type: string
+    type: object
+  handler.forgotPasswordResponse:
+    properties:
+      message:
+        example: Se o email estiver cadastrado, você receberá instruções para redefinir
+          sua senha.
+        type: string
+      token:
+        example: eyJhbGciOiJIUzI1NiIs...
+        type: string
+    type: object
+  handler.fraudLogSwagger:
+    properties:
+      blocked:
+        example: true
+        type: boolean
+      created_at:
+        example: "2026-01-15T10:30:00Z"
+        type: string
+      id:
+        example: ff0e8400-e29b-41d4-a716-446655440000
+        type: string
+      order_amount:
+        example: 300
+        type: number
+      order_id:
+        example: 880e8400-e29b-41d4-a716-446655440000
+        type: string
+      order_status:
+        example: REJECTED
+        type: string
+      reason:
+        example: IP suspeito; múltiplas tentativas
+        type: string
+      risk_level:
+        example: HIGH
+        type: string
+      score:
+        example: 85
+        type: number
+      user_email:
+        example: joao@email.com
+        type: string
+      user_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      user_name:
+        example: João Silva
+        type: string
+    type: object
+  handler.fraudLogsResponse:
+    properties:
+      fraud_logs:
+        items:
+          $ref: '#/definitions/handler.fraudLogSwagger'
+        type: array
+      page:
+        example: 1
+        type: integer
+      per_page:
+        example: 20
+        type: integer
+      total:
+        example: 25
+        type: integer
+    type: object
+  handler.getApplicationResponse:
+    properties:
+      application:
+        $ref: '#/definitions/handler.applicationSwagger'
+    type: object
+  handler.getUserResponse:
+    properties:
+      user:
+        $ref: '#/definitions/handler.adminUserDetailSwagger'
+    type: object
+  handler.joinWaitlistResponse:
+    properties:
+      message:
+        example: Adicionado à lista de espera.
+        type: string
+      position:
+        example: 5
+        type: integer
+    type: object
+  handler.listAlertsResponse:
+    properties:
+      alerts:
+        items:
+          $ref: '#/definitions/handler.alertSwagger'
+        type: array
+    type: object
+  handler.listApplicationsResponse:
+    properties:
+      applications:
+        items:
+          $ref: '#/definitions/handler.applicationSwagger'
+        type: array
+      page:
+        example: 1
+        type: integer
+      per_page:
+        example: 20
+        type: integer
+      total:
+        example: 10
+        type: integer
+    type: object
+  handler.listEventsResponse:
+    properties:
+      events:
+        items:
+          $ref: '#/definitions/handler.eventSwagger'
+        type: array
+      page:
+        example: 1
+        type: integer
+      per_page:
+        example: 12
+        type: integer
+      total:
+        example: 42
+        type: integer
+    type: object
+  handler.listOrdersResponse:
+    properties:
+      orders:
+        items:
+          $ref: '#/definitions/handler.orderSwagger'
+        type: array
+      page:
+        example: 1
+        type: integer
+      per_page:
+        example: 20
+        type: integer
+      total:
+        example: 5
+        type: integer
+    type: object
+  handler.listTicketTypesResponse:
+    properties:
+      ticket_types:
+        items:
+          $ref: '#/definitions/handler.ticketTypeSwagger'
+        type: array
+    type: object
+  handler.listTicketsResponse:
+    properties:
+      page:
+        example: 1
+        type: integer
+      per_page:
+        example: 20
+        type: integer
+      tickets:
+        items:
+          $ref: '#/definitions/handler.ticketSwagger'
+        type: array
+      total:
+        example: 3
+        type: integer
+    type: object
+  handler.listUsersResponse:
+    properties:
+      page:
+        example: 1
+        type: integer
+      per_page:
+        example: 20
+        type: integer
+      total:
+        example: 150
+        type: integer
+      users:
+        items:
+          $ref: '#/definitions/handler.adminUserSwagger'
+        type: array
+    type: object
+  handler.loginRequest:
+    properties:
+      email:
+        example: joao@email.com
+        type: string
+      password:
+        example: Senha123
+        type: string
+    required:
+    - email
+    - password
+    type: object
+  handler.loginResponse:
+    properties:
+      token:
+        example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        type: string
+      user:
+        $ref: '#/definitions/handler.userResponseSwagger'
+    type: object
+  handler.messageResponse:
+    properties:
+      message:
+        example: Operação realizada com sucesso.
+        type: string
+    type: object
+  handler.myEventsResponse:
+    properties:
+      events:
+        items:
+          $ref: '#/definitions/handler.eventSwagger'
+        type: array
+    type: object
+  handler.orderStatusResponse:
+    properties:
+      status:
+        example: CONFIRMED
+        type: string
+    type: object
+  handler.orderSwagger:
+    properties:
+      amount:
+        example: 300
+        type: number
+      created_at:
+        example: "2026-01-15T10:30:00Z"
+        type: string
+      currency:
+        example: BRL
+        type: string
+      event_id:
+        example: 660e8400-e29b-41d4-a716-446655440000
+        type: string
+      event_name:
+        example: Rock in Rio 2026
+        type: string
+      fraud_score:
+        example: 15
+        type: number
+      id:
+        example: 880e8400-e29b-41d4-a716-446655440000
+        type: string
+      is_high_risk:
+        example: false
+        type: boolean
+      quantity:
+        example: 2
+        type: integer
+      status:
+        example: PENDING
+        type: string
+      ticket_type_id:
+        example: 770e8400-e29b-41d4-a716-446655440000
+        type: string
+      ticket_type_name:
+        example: Pista
+        type: string
+      user_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
+  handler.partialTokenRequest:
+    properties:
+      code:
+        example: "123456"
+        type: string
+      partial_token:
+        example: eyJhbGciOiJIUzI1NiIs...
+        type: string
+    required:
+    - code
+    - partial_token
+    type: object
+  handler.passwordRequest:
+    properties:
+      password:
+        example: Senha123
+        type: string
+    required:
+    - password
+    type: object
+  handler.platformStatsResponse:
+    properties:
+      stats:
+        $ref: '#/definitions/handler.platformStatsSwagger'
+    type: object
+  handler.platformStatsSwagger:
+    properties:
+      total_events:
+        example: 45
+        type: integer
+      total_orders:
+        example: 3200
+        type: integer
+      total_revenue:
+        example: 425000
+        type: number
+      total_tickets:
+        example: 8500
+        type: integer
+      total_users:
+        example: 1500
+        type: integer
+    type: object
+  handler.registerRequest:
+    properties:
+      cpf:
+        example: "12345678909"
+        type: string
+      email:
+        example: joao@email.com
+        type: string
+      name:
+        example: João Silva
+        type: string
+      password:
+        example: Senha123
+        minLength: 8
+        type: string
+      phone_number:
+        example: "+5511999999999"
+        type: string
+    required:
+    - cpf
+    - email
+    - name
+    - password
+    - phone_number
+    type: object
+  handler.registerResponse:
+    properties:
+      user:
+        $ref: '#/definitions/handler.userResponseSwagger'
+    type: object
+  handler.resetPasswordRequest:
+    properties:
+      password:
+        example: NovaSenha123
+        minLength: 8
+        type: string
+      token:
+        example: eyJhbGciOiJIUzI1NiIs...
+        type: string
+    required:
+    - password
+    - token
+    type: object
+  handler.revenueResponse:
+    properties:
+      revenue:
+        $ref: '#/definitions/handler.revenueSwagger'
+    type: object
+  handler.revenueSwagger:
+    properties:
+      total_events:
+        example: 5
+        type: integer
+      total_revenue:
+        example: 45000
+        type: number
+      total_tickets:
+        example: 300
+        type: integer
+    type: object
+  handler.sendEmailResponse:
+    properties:
+      message:
+        example: Email de verificação enviado.
+        type: string
+      token:
+        example: eyJhbGciOiJIUzI1NiIs...
+        type: string
+    type: object
+  handler.setup2FAResponse:
+    properties:
+      backup_codes:
+        items:
+          type: string
+        type: array
+      secret:
+        example: JBSWY3DPEHPK3PXP
+        type: string
+      url:
+        example: otpauth://totp/Ticketify:joao@email.com?secret=JBSWY3DPEHPK3PXP&issuer=Ticketify
+        type: string
+    type: object
+  handler.singleEventResponse:
+    properties:
+      event:
+        $ref: '#/definitions/handler.eventSwagger'
+    type: object
+  handler.singleOrderResponse:
+    properties:
+      order:
+        $ref: '#/definitions/handler.orderSwagger'
+    type: object
+  handler.singleTicketResponse:
+    properties:
+      ticket:
+        $ref: '#/definitions/handler.ticketSwagger'
+    type: object
+  handler.singleTicketTypeResponse:
+    properties:
+      ticket_type:
+        $ref: '#/definitions/handler.ticketTypeSwagger'
+    type: object
+  handler.submitApplicationResponse:
+    properties:
+      application:
+        $ref: '#/definitions/handler.applicationSwagger'
+      message:
+        example: Solicitação enviada com sucesso!
+        type: string
+    type: object
+  handler.ticketSwagger:
+    properties:
+      code:
+        example: TKT-A1B2C3D4
+        type: string
+      created_at:
+        example: "2026-01-15T10:30:00Z"
+        type: string
+      event_id:
+        example: 660e8400-e29b-41d4-a716-446655440000
+        type: string
+      id:
+        example: 990e8400-e29b-41d4-a716-446655440000
+        type: string
+      is_transferred:
+        example: false
+        type: boolean
+      is_used:
+        example: false
+        type: boolean
+      order_id:
+        example: 880e8400-e29b-41d4-a716-446655440000
+        type: string
+      ticket_type_name:
+        example: Pista
+        type: string
+      user_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
+  handler.ticketTypeSwagger:
+    properties:
+      available_quantity:
+        example: 320
+        type: integer
+      description:
+        example: Acesso à pista
+        type: string
+      event_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      id:
+        example: 770e8400-e29b-41d4-a716-446655440000
+        type: string
+      is_active:
+        example: true
+        type: boolean
+      name:
+        example: Pista
+        type: string
+      price:
+        example: 150
+        type: number
+      sort_order:
+        example: 0
+        type: integer
+      total_quantity:
+        example: 400
+        type: integer
+    type: object
+  handler.transferSwagger:
+    properties:
+      from_user_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      id:
+        example: aa0e8400-e29b-41d4-a716-446655440000
+        type: string
+      ticket_id:
+        example: 990e8400-e29b-41d4-a716-446655440000
+        type: string
+      to_user_id:
+        example: bb0e8400-e29b-41d4-a716-446655440000
+        type: string
+      transferred_at:
+        example: "2026-01-15T12:00:00Z"
+        type: string
+    type: object
+  handler.transferTicketResponse:
+    properties:
+      message:
+        example: Ingresso transferido com sucesso!
+        type: string
+      transfer:
+        $ref: '#/definitions/handler.transferSwagger'
+    type: object
+  handler.updateNameRequest:
+    properties:
+      name:
+        example: Novo Nome
+        type: string
+    required:
+    - name
+    type: object
+  handler.updateProfileResponse:
+    properties:
+      message:
+        example: Perfil atualizado com sucesso.
+        type: string
+      user:
+        $ref: '#/definitions/handler.userResponseSwagger'
+    type: object
+  handler.uploadResponse:
+    properties:
+      url:
+        example: https://storage.example.com/uploads/image-abc123.jpg
+        type: string
+    type: object
+  handler.userResponseSwagger:
+    properties:
+      created_at:
+        example: "2026-01-15T10:30:00Z"
+        type: string
+      email:
+        example: joao@email.com
+        type: string
+      email_verified:
+        example: false
+        type: boolean
+      id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      name:
+        example: João Silva
+        type: string
+      phone_number:
+        example: "+5511999999999"
+        type: string
+      phone_verified:
+        example: false
+        type: boolean
+      role:
+        example: BUYER
+        type: string
+    type: object
+  handler.validateTicketResponse:
+    properties:
+      message:
+        example: Ingresso validado com sucesso!
+        type: string
+      ticket:
+        $ref: '#/definitions/handler.ticketSwagger'
+      valid:
+        example: true
+        type: boolean
+    type: object
+  handler.verificationStatusResponse:
+    properties:
+      email_verified:
+        example: true
+        type: boolean
+      phone_number:
+        example: "+5511999999999"
+        type: string
+      phone_verified:
+        example: false
+        type: boolean
+    type: object
+  handler.verifyPhoneRequest:
+    properties:
+      code:
+        example: "123456"
+        type: string
+    required:
+    - code
+    type: object
+  handler.waitlistCountResponse:
+    properties:
+      count:
+        example: 42
+        type: integer
+    type: object
+  handler.waitlistPositionResponse:
+    properties:
+      position:
+        example: 5
+        type: integer
+    type: object
+  handler.webhookResponse:
+    properties:
+      status:
+        example: ok
+        type: string
+    type: object
+  order.CreateOrderRequest:
+    properties:
+      event_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      quantity:
+        example: 2
+        maximum: 4
+        minimum: 1
+        type: integer
+      ticket_type_id:
+        example: 660e8400-e29b-41d4-a716-446655440000
+        type: string
+    required:
+    - event_id
+    - quantity
+    - ticket_type_id
+    type: object
+  tickettype.CreateTicketTypeRequest:
+    properties:
+      description:
+        example: Área VIP com vista privilegiada
+        type: string
+      name:
+        example: Camarote
+        type: string
+      price:
+        example: 250
+        minimum: 0
+        type: number
+      sort_order:
+        example: 2
+        type: integer
+      total_quantity:
+        example: 50
+        minimum: 1
+        type: integer
+    required:
+    - name
+    - price
+    - total_quantity
+    type: object
+  tickettype.UpdateTicketTypeRequest:
+    properties:
+      description:
+        example: Área VIP atualizada
+        type: string
+      is_active:
+        example: true
+        type: boolean
+      name:
+        example: Camarote Premium
+        type: string
+      price:
+        example: 300
+        type: number
+      sort_order:
+        example: 2
+        type: integer
+    type: object
+  transfer.TransferRequest:
+    properties:
+      cpf:
+        example: "12345678909"
+        type: string
+    required:
+    - cpf
+    type: object
 host: localhost:8080
 info:
   contact: {}
@@ -23,8 +1194,7 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.listAlertsResponse'
       security:
       - BearerAuth: []
       summary: Listar alertas (admin)
@@ -44,8 +1214,7 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.messageResponse'
       security:
       - BearerAuth: []
       summary: Reconhecer alerta (admin)
@@ -59,23 +1228,69 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.alertCountResponse'
       security:
       - BearerAuth: []
       summary: Contagem de alertas pendentes (admin)
       tags:
       - Admin
-  /admin/fraud-logs:
+  /admin/audit-logs:
     get:
+      parameters:
+      - description: Tipo de entidade
+        in: query
+        name: entity_type
+        type: string
+      - description: Ação
+        in: query
+        name: action
+        type: string
+      - default: 1
+        description: Página
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Itens por página
+        in: query
+        name: per_page
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.auditLogsResponse'
+      security:
+      - BearerAuth: []
+      summary: Listar logs de auditoria (admin)
+      tags:
+      - Admin
+  /admin/fraud-logs:
+    get:
+      parameters:
+      - default: 1
+        description: Página
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Itens por página
+        in: query
+        name: per_page
+        type: integer
+      - description: Filtrar por nível de risco (LOW, MEDIUM, HIGH, CRITICAL)
+        in: query
+        name: risk_level
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.fraudLogsResponse'
       security:
       - BearerAuth: []
       summary: Logs de fraude (admin)
@@ -83,17 +1298,104 @@ paths:
       - Admin
   /admin/orders:
     get:
+      parameters:
+      - default: 1
+        description: Página
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Itens por página
+        in: query
+        name: per_page
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.adminListOrdersResponse'
       security:
       - BearerAuth: []
       summary: Listar pedidos (admin)
+      tags:
+      - Admin
+  /admin/organizer-applications:
+    get:
+      parameters:
+      - description: Filtrar por status (PENDING, APPROVED, REJECTED)
+        in: query
+        name: status
+        type: string
+      - default: 1
+        description: Página
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Itens por página
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.listApplicationsResponse'
+      security:
+      - BearerAuth: []
+      summary: Listar solicitações de organizadores (admin)
+      tags:
+      - Admin
+  /admin/organizer-applications/{id}/approve:
+    put:
+      parameters:
+      - description: ID da solicitação
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.messageResponse'
+      security:
+      - BearerAuth: []
+      summary: Aprovar solicitação de organizador (admin)
+      tags:
+      - Admin
+  /admin/organizer-applications/{id}/reject:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID da solicitação
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Motivo da rejeição
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/application.RejectRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.messageResponse'
+      security:
+      - BearerAuth: []
+      summary: Rejeitar solicitação de organizador (admin)
       tags:
       - Admin
   /admin/stats:
@@ -104,8 +1406,7 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.platformStatsResponse'
       security:
       - BearerAuth: []
       summary: Estatísticas da plataforma (admin)
@@ -113,14 +1414,24 @@ paths:
       - Admin
   /admin/users:
     get:
+      parameters:
+      - default: 1
+        description: Página
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Itens por página
+        in: query
+        name: per_page
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.listUsersResponse'
       security:
       - BearerAuth: []
       summary: Listar usuários (admin)
@@ -140,8 +1451,7 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.getUserResponse'
       security:
       - BearerAuth: []
       summary: Detalhes de um usuário (admin)
@@ -162,15 +1472,14 @@ paths:
         name: body
         required: true
         schema:
-          type: object
+          $ref: '#/definitions/handler.blockUserRequest'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.messageResponse'
       security:
       - BearerAuth: []
       summary: Bloquear usuário (admin)
@@ -190,13 +1499,145 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.messageResponse'
       security:
       - BearerAuth: []
       summary: Desbloquear usuário (admin)
       tags:
       - Admin
+  /auth/2fa/disable:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Senha para confirmação
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.passwordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.messageResponse'
+      security:
+      - BearerAuth: []
+      summary: Desativar 2FA
+      tags:
+      - Auth
+  /auth/2fa/setup:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.setup2FAResponse'
+      security:
+      - BearerAuth: []
+      summary: Gerar segredo TOTP para 2FA
+      tags:
+      - Auth
+  /auth/2fa/validate:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Token parcial e código TOTP
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.partialTokenRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.loginResponse'
+      summary: Validar código TOTP durante login
+      tags:
+      - Auth
+  /auth/2fa/verify:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Código TOTP
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.codeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.messageResponse'
+      security:
+      - BearerAuth: []
+      summary: Verificar código TOTP e ativar 2FA
+      tags:
+      - Auth
+  /auth/change-password:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Senha atual e nova
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.changePasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.messageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Alterar senha (autenticado)
+      tags:
+      - Auth
+  /auth/forgot-password:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Email do usuário
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.emailRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.forgotPasswordResponse'
+      summary: Solicitar reset de senha
+      tags:
+      - Auth
   /auth/login:
     post:
       consumes:
@@ -207,20 +1648,18 @@ paths:
         name: body
         required: true
         schema:
-          type: object
+          $ref: '#/definitions/handler.loginRequest'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.loginResponse'
         "401":
           description: Unauthorized
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.errorResponse'
       summary: Autenticar usuário
       tags:
       - Auth
@@ -232,11 +1671,37 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.messageResponse'
       security:
       - BearerAuth: []
       summary: Encerrar sessão
+      tags:
+      - Auth
+  /auth/profile:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Novo nome
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.updateNameRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.updateProfileResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Atualizar nome do perfil
       tags:
       - Auth
   /auth/refresh:
@@ -247,8 +1712,7 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.loginResponse'
       security:
       - BearerAuth: []
       summary: Renovar token JWT
@@ -264,26 +1728,152 @@ paths:
         name: body
         required: true
         schema:
-          type: object
+          $ref: '#/definitions/handler.registerRequest'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.registerResponse'
         "400":
           description: Bad Request
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.errorResponse'
         "429":
           description: Too Many Requests
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.errorResponse'
       summary: Registrar novo usuário
+      tags:
+      - Auth
+  /auth/reset-password:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Token e nova senha
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.resetPasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.messageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      summary: Redefinir senha com token
+      tags:
+      - Auth
+  /auth/verification-status:
+    get:
+      description: Retorna se o email e o celular do usuário estão verificados.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.verificationStatusResponse'
+      security:
+      - BearerAuth: []
+      summary: Consultar status de verificação
+      tags:
+      - Auth
+  /auth/verify-email:
+    get:
+      parameters:
+      - description: Token de verificação
+        in: query
+        name: token
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.messageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      summary: Verificar email com token
+      tags:
+      - Auth
+  /auth/verify-email/send:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.sendEmailResponse'
+      security:
+      - BearerAuth: []
+      summary: Enviar email de verificação
+      tags:
+      - Auth
+  /auth/verify-phone:
+    post:
+      consumes:
+      - application/json
+      description: Valida o código de 6 dígitos enviado por SMS e marca o celular
+        como verificado.
+      parameters:
+      - description: Código SMS
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.verifyPhoneRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.messageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Verificar celular com código SMS
+      tags:
+      - Auth
+  /auth/verify-phone/send:
+    post:
+      description: 'Gera um código de 6 dígitos, armazena no Redis (5 min TTL) e envia
+        via SMS. Rate limit: 1 por minuto.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.messageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Enviar código de verificação por SMS
       tags:
       - Auth
   /dashboard/events:
@@ -294,8 +1884,7 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.myEventsResponse'
       security:
       - BearerAuth: []
       summary: Listar meus eventos (organizador)
@@ -315,11 +1904,26 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.attendeesResponse'
       security:
       - BearerAuth: []
       summary: Lista de participantes de um evento
+      tags:
+      - Dashboard
+  /dashboard/events/{id}/live:
+    get:
+      parameters:
+      - description: ID do evento
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - text/event-stream
+      responses: {}
+      security:
+      - BearerAuth: []
+      summary: Stream de vendas em tempo real (SSE)
       tags:
       - Dashboard
   /dashboard/events/{id}/stats:
@@ -336,8 +1940,7 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.eventStatsResponse'
       security:
       - BearerAuth: []
       summary: Estatísticas de um evento (organizador)
@@ -351,8 +1954,7 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.revenueResponse'
       security:
       - BearerAuth: []
       summary: Receita total do organizador
@@ -383,8 +1985,7 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.listEventsResponse'
       summary: Listar eventos públicos
       tags:
       - Events
@@ -397,20 +1998,18 @@ paths:
         name: body
         required: true
         schema:
-          type: object
+          $ref: '#/definitions/event.CreateEventRequest'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.singleEventResponse'
         "400":
           description: Bad Request
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.errorResponse'
       security:
       - BearerAuth: []
       summary: Criar evento (organizador)
@@ -430,8 +2029,7 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.messageResponse'
       security:
       - BearerAuth: []
       summary: Desativar evento (organizador/dono)
@@ -450,13 +2048,11 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.singleEventResponse'
         "404":
           description: Not Found
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.errorResponse'
       summary: Detalhes de um evento
       tags:
       - Events
@@ -474,25 +2070,202 @@ paths:
         name: body
         required: true
         schema:
-          type: object
+          $ref: '#/definitions/event.UpdateEventRequest'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.singleEventResponse'
         "403":
           description: Forbidden
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.errorResponse'
       security:
       - BearerAuth: []
       summary: Atualizar evento (organizador/dono)
       tags:
       - Events
+  /events/{id}/ticket-types:
+    get:
+      parameters:
+      - description: ID do evento
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.listTicketTypesResponse'
+      summary: Listar tipos de ingresso de um evento
+      tags:
+      - TicketTypes
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID do evento
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Dados do tipo de ingresso
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/tickettype.CreateTicketTypeRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/handler.singleTicketTypeResponse'
+      security:
+      - BearerAuth: []
+      summary: Criar tipo de ingresso para evento
+      tags:
+      - TicketTypes
+  /events/{id}/ticket-types/{typeId}:
+    delete:
+      parameters:
+      - description: ID do evento
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: ID do tipo
+        in: path
+        name: typeId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.messageResponse'
+      security:
+      - BearerAuth: []
+      summary: Desativar tipo de ingresso
+      tags:
+      - TicketTypes
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID do evento
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: ID do tipo
+        in: path
+        name: typeId
+        required: true
+        type: string
+      - description: Dados a atualizar
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/tickettype.UpdateTicketTypeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.singleTicketTypeResponse'
+      security:
+      - BearerAuth: []
+      summary: Atualizar tipo de ingresso
+      tags:
+      - TicketTypes
+  /events/{id}/waitlist:
+    delete:
+      parameters:
+      - description: ID do evento
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.messageResponse'
+      security:
+      - BearerAuth: []
+      summary: Sair da lista de espera
+      tags:
+      - Waitlist
+    post:
+      parameters:
+      - description: ID do evento
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.joinWaitlistResponse'
+      security:
+      - BearerAuth: []
+      summary: Entrar na lista de espera
+      tags:
+      - Waitlist
+  /events/{id}/waitlist/count:
+    get:
+      parameters:
+      - description: ID do evento
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.waitlistCountResponse'
+      summary: Contar pessoas na lista de espera (público)
+      tags:
+      - Waitlist
+  /events/{id}/waitlist/position:
+    get:
+      parameters:
+      - description: ID do evento
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.waitlistPositionResponse'
+      security:
+      - BearerAuth: []
+      summary: Verificar posição na lista de espera
+      tags:
+      - Waitlist
   /orders:
     post:
       consumes:
@@ -503,20 +2276,18 @@ paths:
         name: body
         required: true
         schema:
-          type: object
+          $ref: '#/definitions/order.CreateOrderRequest'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.singleOrderResponse'
         "400":
           description: Bad Request
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.errorResponse'
       security:
       - BearerAuth: []
       summary: Criar pedido
@@ -536,8 +2307,7 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.singleOrderResponse'
       security:
       - BearerAuth: []
       summary: Detalhes de um pedido
@@ -557,14 +2327,81 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.messageResponse'
       security:
       - BearerAuth: []
       summary: Cancelar pedido
       tags:
       - Orders
+  /orders/{id}/status:
+    get:
+      parameters:
+      - description: ID do pedido
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.orderStatusResponse'
+      security:
+      - BearerAuth: []
+      summary: Status de um pedido (polling)
+      tags:
+      - Orders
   /orders/me:
+    get:
+      parameters:
+      - default: 1
+        description: Página
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Itens por página
+        in: query
+        name: per_page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.listOrdersResponse'
+      security:
+      - BearerAuth: []
+      summary: Listar meus pedidos
+      tags:
+      - Orders
+  /organizer-applications:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Dados da solicitação
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/application.CreateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/handler.submitApplicationResponse'
+      security:
+      - BearerAuth: []
+      summary: Enviar solicitação para se tornar organizador
+      tags:
+      - Organizer Applications
+  /organizer-applications/me:
     get:
       produces:
       - application/json
@@ -572,13 +2409,12 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.getApplicationResponse'
       security:
       - BearerAuth: []
-      summary: Listar meus pedidos
+      summary: Ver status da minha solicitação
       tags:
-      - Orders
+      - Organizer Applications
   /payments/preference/{orderId}:
     post:
       parameters:
@@ -593,8 +2429,7 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.createPreferenceResponse'
       security:
       - BearerAuth: []
       summary: Criar preferência de pagamento MercadoPago
@@ -610,8 +2445,7 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.webhookResponse'
       summary: Webhook MercadoPago (público, verificado por assinatura)
       tags:
       - Payments
@@ -629,11 +2463,58 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.singleTicketResponse'
       security:
       - BearerAuth: []
       summary: Detalhes de um ingresso
+      tags:
+      - Tickets
+  /tickets/{id}/pdf:
+    get:
+      parameters:
+      - description: ID do ingresso
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/pdf
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+      security:
+      - BearerAuth: []
+      summary: Baixar PDF do ingresso
+      tags:
+      - Tickets
+  /tickets/{id}/transfer:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID do ingresso
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: CPF do destinatário
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/transfer.TransferRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.transferTicketResponse'
+      security:
+      - BearerAuth: []
+      summary: Transferir ingresso para outro usuário
       tags:
       - Tickets
   /tickets/{id}/validate:
@@ -650,8 +2531,7 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.validateTicketResponse'
       security:
       - BearerAuth: []
       summary: Validar ingresso na entrada (organizador)
@@ -659,19 +2539,55 @@ paths:
       - Tickets
   /tickets/me:
     get:
+      parameters:
+      - default: 1
+        description: Página
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Itens por página
+        in: query
+        name: per_page
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/handler.listTicketsResponse'
       security:
       - BearerAuth: []
       summary: Listar meus ingressos
       tags:
       - Tickets
+  /uploads/image:
+    post:
+      consumes:
+      - multipart/form-data
+      parameters:
+      - description: Arquivo de imagem (max 5MB, JPG/PNG/WebP/GIF)
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.uploadResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Upload de imagem para eventos
+      tags:
+      - Uploads
 securityDefinitions:
   BearerAuth:
     description: JWT token no formato "Bearer {token}"

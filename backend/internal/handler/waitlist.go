@@ -21,7 +21,7 @@ func NewWaitlistHandler(svc *service.WaitlistService) *WaitlistHandler {
 // @Security     BearerAuth
 // @Produce      json
 // @Param        id path string true "ID do evento"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.joinWaitlistResponse
 // @Router       /events/{id}/waitlist [post]
 func (h *WaitlistHandler) JoinWaitlist(c *gin.Context) {
 	eventID := c.Param("id")
@@ -42,7 +42,7 @@ func (h *WaitlistHandler) JoinWaitlist(c *gin.Context) {
 // @Security     BearerAuth
 // @Produce      json
 // @Param        id path string true "ID do evento"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.messageResponse
 // @Router       /events/{id}/waitlist [delete]
 func (h *WaitlistHandler) LeaveWaitlist(c *gin.Context) {
 	eventID := c.Param("id")
@@ -62,7 +62,7 @@ func (h *WaitlistHandler) LeaveWaitlist(c *gin.Context) {
 // @Security     BearerAuth
 // @Produce      json
 // @Param        id path string true "ID do evento"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.waitlistPositionResponse
 // @Router       /events/{id}/waitlist/position [get]
 func (h *WaitlistHandler) GetWaitlistPosition(c *gin.Context) {
 	eventID := c.Param("id")
@@ -82,7 +82,7 @@ func (h *WaitlistHandler) GetWaitlistPosition(c *gin.Context) {
 // @Tags         Waitlist
 // @Produce      json
 // @Param        id path string true "ID do evento"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.waitlistCountResponse
 // @Router       /events/{id}/waitlist/count [get]
 func (h *WaitlistHandler) GetWaitlistCount(c *gin.Context) {
 	eventID := c.Param("id")

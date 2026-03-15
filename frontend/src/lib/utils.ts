@@ -49,3 +49,43 @@ export function formatCPF(cpf: string): string {
   cpf = cpf.replace(/[^\d]/g, '');
   return cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
 }
+
+export function maskCPF(value: string): string {
+  const digits = value.replace(/[^\d]/g, '').slice(0, 11);
+  let masked = digits;
+  if (digits.length > 3) masked = digits.slice(0, 3) + '.' + digits.slice(3);
+  if (digits.length > 6) masked = digits.slice(0, 3) + '.' + digits.slice(3, 6) + '.' + digits.slice(6);
+  if (digits.length > 9) masked = digits.slice(0, 3) + '.' + digits.slice(3, 6) + '.' + digits.slice(6, 9) + '-' + digits.slice(9);
+  return masked;
+}
+
+export function maskPhone(value: string): string {
+  const digits = value.replace(/[^\d]/g, '').slice(0, 11);
+  if (digits.length === 0) return '';
+  if (digits.length <= 2) return `(${digits}`;
+  if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  if (digits.length <= 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+}
+
+export function isValidBrazilianPhone(phone: string): boolean {
+  const digits = phone.replace(/[^\d]/g, '');
+  // 10 or 11 digits (with DDD): (XX) XXXXX-XXXX or (XX) XXXX-XXXX
+  return digits.length === 10 || digits.length === 11;
+}
+
+export function formatPhoneNumber(phone: string): string {
+  const digits = phone.replace(/[^\d]/g, '');
+  if (digits.length === 11) {
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+  }
+  if (digits.length === 10) {
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  }
+  return phone;
+}
+
+export function phoneToE164(phone: string): string {
+  const digits = phone.replace(/[^\d]/g, '');
+  return `+55${digits}`;
+}

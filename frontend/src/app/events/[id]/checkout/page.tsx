@@ -3,8 +3,10 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { api, type Event, type TicketType, APIError } from '@/lib/api-client';
+import { api, type Event, type TicketType } from '@/lib/api-client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useCart } from '@/contexts/CartContext';
+import { useToast } from '@/contexts/ToastContext';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 
@@ -20,8 +22,9 @@ export default function CheckoutPage() {
   const [selectedType, setSelectedType] = useState<TicketType | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const { addItem } = useCart();
+  const { showToast } = useToast();
 
   useEffect(() => {
     if (!user) {
@@ -46,26 +49,20 @@ export default function CheckoutPage() {
     fetchEvent();
   }, [params.id, user, router]);
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (!event || !selectedType) return;
-    setIsSubmitting(true);
-    setError('');
-    try {
-      const data = await api.orders.create({
-        event_id: event.id,
-        ticket_type_id: selectedType.id,
-        quantity,
-      });
-      router.push(`/orders/${data.order.id}`);
-    } catch (err) {
-      if (err instanceof APIError) {
-        setError(err.message);
-      } else {
-        setError('Erro ao criar pedido.');
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
+    addItem({
+      eventId: event.id,
+      eventTitle: event.name,
+      eventDate: event.event_date,
+      ticketTypeId: selectedType.id,
+      ticketTypeName: selectedType.name,
+      ticketTypeDescription: selectedType.description || undefined,
+      price: selectedType.price,
+      quantity,
+    });
+    showToast('Adicionado ao carrinho!');
+    router.push('/carrinho');
   };
 
   if (isLoading) {
@@ -205,16 +202,47 @@ export default function CheckoutPage() {
             </div>
           )}
 
-          <Button
-            className="w-full py-3 text-lg"
-            onClick={handleSubmit}
-            disabled={isSubmitting || !selectedType}
-          >
-            {isSubmitting ? 'Processando...' : `Comprar ${formatPrice(total)}`}
-          </Button>
+          <div className="flex gap-3">
+            <button
+              onClick={() => {
+                if (!event || !selectedType) return;
+                addItem({
+                  eventId: event.id,
+                  eventTitle: event.name,
+                  eventDate: event.event_date,
+                  ticketTypeId: selectedType.id,
+                  ticketTypeName: selectedType.name,
+                  ticketTypeDescription: selectedType.description || undefined,
+                  price: selectedType.price,
+                  quantity,
+                });
+                showToast('Adicionado ao carrinho!');
+                router.push(`/events/${event.id}`);
+              }}
+              disabled={!selectedType}
+              className="flex items-center justify-center gap-2 px-5 py-3 text-sm font-medium text-violet-600 dark:text-violet-400 border-2 border-violet-300 dark:border-violet-700 rounded-xl hover:bg-violet-50 dark:hover:bg-violet-900/20 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16l-4-4m0 0l4-4m-4 4h18" />
+              </svg>
+              Continuar Comprando
+            </button>
+            <Button
+              className="flex-1 py-3 text-lg"
+              onClick={handleSubmit}
+              disabled={!selectedType}
+            >
+              <span className="flex items-center justify-center gap-2">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 100 4 2 2 0 000-4z" />
+                </svg>
+                {`Ir para o Carrinho — ${formatPrice(total)}`}
+              </span>
+            </Button>
+          </div>
 
           <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-4">
-            Você será redirecionado para o pagamento via Mercado Pago
+            <strong>Ir para o Carrinho:</strong> adiciona ao carrinho e leva ao pagamento. <strong>Continuar Comprando:</strong> adiciona ao carrinho e volta ao evento.
           </p>
         </div>
       </div>

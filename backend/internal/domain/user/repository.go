@@ -22,4 +22,6 @@ type Repository interface {
 	SetEmailVerified(ctx context.Context, userID string) error
 	UpdateName(ctx context.Context, userID, name string) error
 	UpdatePassword(ctx context.Context, userID, passwordHash string) error
+	SetPhoneVerified(ctx context.Context, userID string) error
+	UpdatePhoneNumber(ctx context.Context, userID, phone string) error
 }

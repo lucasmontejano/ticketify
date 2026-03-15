@@ -28,7 +28,7 @@ func NewPaymentHandler(svc *service.PaymentService, retryService *service.Webhoo
 // @Security     BearerAuth
 // @Produce      json
 // @Param        orderId path string true "ID do pedido"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.createPreferenceResponse
 // @Router       /payments/preference/{orderId} [post]
 func (h *PaymentHandler) CreatePreference(c *gin.Context) {
 	orderID := c.Param("orderId")
@@ -46,6 +46,40 @@ func (h *PaymentHandler) CreatePreference(c *gin.Context) {
 	})
 }
 
+// CreateBundlePreference godoc
+// @Summary      Criar preferência de pagamento para múltiplos pedidos
+// @Tags         Payments
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        body body handler.bundlePreferenceRequest true "IDs dos pedidos"
+// @Success      200 {object} handler.createPreferenceResponse
+// @Router       /payments/bundle-preference [post]
+func (h *PaymentHandler) CreateBundlePreference(c *gin.Context) {
+	var req bundlePreferenceRequest
+	if err := c.ShouldBindJSON(&req); err != nil || len(req.OrderIDs) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "informe os IDs dos pedidos"})
+		return
+	}
+
+	userID, _ := c.Get("user_id")
+
+	pref, err := h.paymentService.CreateBundlePreference(c.Request.Context(), req.OrderIDs, userID.(string))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"id":         pref.ID,
+		"init_point": pref.InitPoint,
+	})
+}
+
+type bundlePreferenceRequest struct {
+	OrderIDs []string `json:"order_ids" binding:"required"`
+}
+
 type webhookPayload struct {
 	Action string `json:"action"`
 	Data   struct {
@@ -58,7 +92,7 @@ type webhookPayload struct {
 // @Tags         Payments
 // @Accept       json
 // @Produce      json
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.webhookResponse
 // @Router       /payments/webhook [post]
 func (h *PaymentHandler) Webhook(c *gin.Context) {
 	var payload webhookPayload

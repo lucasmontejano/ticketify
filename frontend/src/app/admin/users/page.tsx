@@ -29,7 +29,7 @@ export default function AdminUsersPage() {
     <div className="space-y-6">
       <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Usuários</h1>
       <Card className="overflow-x-auto p-0">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm min-w-[640px]">
           <thead>
             <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
               <th className="text-left p-3 font-medium text-gray-600 dark:text-gray-400">Nome</th>

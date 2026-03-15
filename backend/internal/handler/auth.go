@@ -4,7 +4,9 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"math/big"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -17,37 +19,84 @@ import (
 	"github.com/ticketify/ticketify-api/internal/domain/user"
 	"github.com/ticketify/ticketify-api/internal/fraud"
 	"github.com/ticketify/ticketify-api/internal/middleware"
+	"github.com/ticketify/ticketify-api/internal/service"
+	"github.com/ticketify/ticketify-api/internal/sms"
 	"golang.org/x/crypto/bcrypt"
 )
 
 type AuthHandler struct {
-	userRepo    user.Repository
-	fraudScorer *fraud.AuthScorer
-	jwtSecret   string
-	bcryptCost  int
-	rdb         *redis.Client
+	userRepo     user.Repository
+	fraudScorer  *fraud.AuthScorer
+	jwtSecret    string
+	bcryptCost   int
+	rdb          *redis.Client
+	smsService   *sms.Service
+	emailService *service.EmailService
+	frontendURL  string
 }
 
-func NewAuthHandler(repo user.Repository, scorer *fraud.AuthScorer, jwtSecret string, bcryptCost int, rdb *redis.Client) *AuthHandler {
+func NewAuthHandler(repo user.Repository, scorer *fraud.AuthScorer, jwtSecret string, bcryptCost int, rdb *redis.Client, smsService *sms.Service, emailService *service.EmailService, frontendURL string) *AuthHandler {
 	return &AuthHandler{
-		userRepo:    repo,
-		fraudScorer: scorer,
-		jwtSecret:   jwtSecret,
-		bcryptCost:  bcryptCost,
-		rdb:         rdb,
+		userRepo:     repo,
+		fraudScorer:  scorer,
+		jwtSecret:    jwtSecret,
+		bcryptCost:   bcryptCost,
+		rdb:          rdb,
+		smsService:   smsService,
+		emailService: emailService,
+		frontendURL:  frontendURL,
 	}
 }
 
+var phoneRegex = regexp.MustCompile(`^\+55\d{10,11}$`)
+
 type registerRequest struct {
-	Name     string `json:"name" binding:"required"`
-	Email    string `json:"email" binding:"required,email"`
-	CPF      string `json:"cpf" binding:"required,len=11"`
-	Password string `json:"password" binding:"required,min=8"`
+	Name        string `json:"name" binding:"required" example:"João Silva"`
+	Email       string `json:"email" binding:"required,email" example:"joao@email.com"`
+	CPF         string `json:"cpf" binding:"required,len=11" example:"12345678909"`
+	Password    string `json:"password" binding:"required,min=8" example:"Senha123"`
+	PhoneNumber string `json:"phone_number" binding:"required" example:"+5511999999999"`
 }
 
 type loginRequest struct {
-	Email    string `json:"email" binding:"required,email"`
-	Password string `json:"password" binding:"required"`
+	Email    string `json:"email" binding:"required,email" example:"joao@email.com"`
+	Password string `json:"password" binding:"required" example:"Senha123"`
+}
+
+// Swagger-only request types for inline structs
+type codeRequest struct {
+	Code string `json:"code" binding:"required" example:"123456"`
+}
+
+type passwordRequest struct {
+	Password string `json:"password" binding:"required" example:"Senha123"`
+}
+
+type partialTokenRequest struct {
+	PartialToken string `json:"partial_token" binding:"required" example:"eyJhbGciOiJIUzI1NiIs..."`
+	Code         string `json:"code" binding:"required" example:"123456"`
+}
+
+type emailRequest struct {
+	Email string `json:"email" binding:"required,email" example:"joao@email.com"`
+}
+
+type resetPasswordRequest struct {
+	Token    string `json:"token" binding:"required" example:"eyJhbGciOiJIUzI1NiIs..."`
+	Password string `json:"password" binding:"required,min=8" example:"NovaSenha123"`
+}
+
+type updateNameRequest struct {
+	Name string `json:"name" binding:"required" example:"Novo Nome"`
+}
+
+type changePasswordRequest struct {
+	CurrentPassword string `json:"current_password" binding:"required" example:"Senha123"`
+	NewPassword     string `json:"new_password" binding:"required,min=8" example:"NovaSenha456"`
+}
+
+type verifyPhoneRequest struct {
+	Code string `json:"code" binding:"required" example:"123456"`
 }
 
 func validatePasswordStrength(password string) bool {
@@ -73,10 +122,10 @@ func validatePasswordStrength(password string) bool {
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
-// @Param        body body object true "Dados do registro" example({"name":"João","email":"joao@email.com","cpf":"12345678909","password":"Senha123"})
-// @Success      201 {object} map[string]interface{}
-// @Failure      400 {object} map[string]interface{}
-// @Failure      429 {object} map[string]interface{}
+// @Param        body body handler.registerRequest true "Dados do registro"
+// @Success      201 {object} handler.registerResponse
+// @Failure      400 {object} handler.errorResponse
+// @Failure      429 {object} handler.errorResponse
 // @Router       /auth/register [post]
 func (h *AuthHandler) Register(c *gin.Context) {
 	var req registerRequest
@@ -93,6 +142,18 @@ func (h *AuthHandler) Register(c *gin.Context) {
 	// Server-side CPF validation
 	if !user.ValidateCPF(req.CPF) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "CPF inválido."})
+		return
+	}
+
+	// Validate phone number format (+55XXXXXXXXXXX)
+	if !phoneRegex.MatchString(req.PhoneNumber) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Número de celular inválido. Use o formato +55XXXXXXXXXXX."})
+		return
+	}
+
+	// Validate email domain (MX records + disposable email blocking)
+	if errMsg := ValidateEmailDomain(req.Email); errMsg != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": errMsg})
 		return
 	}
 
@@ -138,11 +199,13 @@ func (h *AuthHandler) Register(c *gin.Context) {
 	}
 
 	cpf := req.CPF
+	phone := req.PhoneNumber
 	newUser := &user.User{
 		Name:           req.Name,
 		Email:          req.Email,
 		PasswordHash:   string(hash),
 		CPF:            &cpf,
+		PhoneNumber:    &phone,
 		Role:           user.RoleBuyer,
 		TrustScore:     trustScore,
 		RegistrationIP: &ip,
@@ -171,6 +234,12 @@ func (h *AuthHandler) Register(c *gin.Context) {
 		})
 	}
 
+	// Auto-send verification email (async — don't block registration response)
+	if token, err := h.generateEmailToken(newUser.ID, "verify_email"); err == nil {
+		verifyURL := fmt.Sprintf("%s/verify-email?token=%s", h.frontendURL, token)
+		go h.emailService.SendVerificationEmail(newUser.Email, newUser.Name, verifyURL)
+	}
+
 	c.JSON(http.StatusCreated, gin.H{
 		"user": newUser.ToResponse(),
 	})
@@ -181,9 +250,9 @@ func (h *AuthHandler) Register(c *gin.Context) {
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
-// @Param        body body object true "Credenciais" example({"email":"joao@email.com","password":"Senha123"})
-// @Success      200 {object} map[string]interface{}
-// @Failure      401 {object} map[string]interface{}
+// @Param        body body handler.loginRequest true "Credenciais"
+// @Success      200 {object} handler.loginResponse
+// @Failure      401 {object} handler.errorResponse
 // @Router       /auth/login [post]
 func (h *AuthHandler) Login(c *gin.Context) {
 	var req loginRequest
@@ -300,7 +369,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 // @Tags         Auth
 // @Security     BearerAuth
 // @Produce      json
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.messageResponse
 // @Router       /auth/logout [post]
 func (h *AuthHandler) Logout(c *gin.Context) {
 	jti, exists := c.Get("jti")
@@ -326,7 +395,7 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 // @Tags         Auth
 // @Security     BearerAuth
 // @Produce      json
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.loginResponse
 // @Router       /auth/refresh [post]
 func (h *AuthHandler) Refresh(c *gin.Context) {
 	userID, _ := c.Get("user_id")
@@ -373,7 +442,7 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 // @Tags         Auth
 // @Security     BearerAuth
 // @Produce      json
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.setup2FAResponse
 // @Router       /auth/2fa/setup [post]
 func (h *AuthHandler) Setup2FA(c *gin.Context) {
 	userID, _ := c.Get("user_id")
@@ -424,8 +493,8 @@ func (h *AuthHandler) Setup2FA(c *gin.Context) {
 // @Security     BearerAuth
 // @Accept       json
 // @Produce      json
-// @Param        body body object true "Código TOTP" example({"code":"123456"})
-// @Success      200 {object} map[string]interface{}
+// @Param        body body handler.codeRequest true "Código TOTP"
+// @Success      200 {object} handler.messageResponse
 // @Router       /auth/2fa/verify [post]
 func (h *AuthHandler) Verify2FA(c *gin.Context) {
 	userID, _ := c.Get("user_id")
@@ -467,8 +536,8 @@ func (h *AuthHandler) Verify2FA(c *gin.Context) {
 // @Security     BearerAuth
 // @Accept       json
 // @Produce      json
-// @Param        body body object true "Senha para confirmação" example({"password":"Senha123"})
-// @Success      200 {object} map[string]interface{}
+// @Param        body body handler.passwordRequest true "Senha para confirmação"
+// @Success      200 {object} handler.messageResponse
 // @Router       /auth/2fa/disable [post]
 func (h *AuthHandler) Disable2FA(c *gin.Context) {
 	userID, _ := c.Get("user_id")
@@ -504,8 +573,8 @@ func (h *AuthHandler) Disable2FA(c *gin.Context) {
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
-// @Param        body body object true "Token parcial e código TOTP" example({"partial_token":"...","code":"123456"})
-// @Success      200 {object} map[string]interface{}
+// @Param        body body handler.partialTokenRequest true "Token parcial e código TOTP"
+// @Success      200 {object} handler.loginResponse
 // @Router       /auth/2fa/validate [post]
 func (h *AuthHandler) Validate2FA(c *gin.Context) {
 	var req struct {
@@ -592,7 +661,7 @@ func (h *AuthHandler) Validate2FA(c *gin.Context) {
 // @Tags         Auth
 // @Security     BearerAuth
 // @Produce      json
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.sendEmailResponse
 // @Router       /auth/verify-email/send [post]
 func (h *AuthHandler) SendVerificationEmail(c *gin.Context) {
 	userID, _ := c.Get("user_id")
@@ -606,18 +675,33 @@ func (h *AuthHandler) SendVerificationEmail(c *gin.Context) {
 		return
 	}
 
+	// Rate limit: 1 email per minute per user
+	rateLimitKey := fmt.Sprintf("email_verify_rate:%s", u.ID)
+	exists, _ := h.rdb.Exists(c.Request.Context(), rateLimitKey).Result()
+	if exists > 0 {
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "Aguarde 1 minuto antes de solicitar outro email de verificação."})
+		return
+	}
+
 	token, err := h.generateEmailToken(u.ID, "verify_email")
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao gerar token."})
 		return
 	}
 
-	// In a real implementation, send the email via EmailService
-	// For now, return the token directly (useful for development)
-	c.JSON(http.StatusOK, gin.H{
-		"message": "Email de verificação enviado.",
-		"token":   token,
-	})
+	// Set rate limit (1 minute)
+	h.rdb.Set(c.Request.Context(), rateLimitKey, "1", 1*time.Minute)
+
+	// Send verification email (async — don't block the response)
+	verifyURL := fmt.Sprintf("%s/verify-email?token=%s", h.frontendURL, token)
+	go h.emailService.SendVerificationEmail(u.Email, u.Name, verifyURL)
+
+	resp := gin.H{"message": "Email de verificação enviado."}
+	// In dev mode (email not configured), return the token directly
+	if !h.emailService.IsConfigured() {
+		resp["token"] = token
+	}
+	c.JSON(http.StatusOK, resp)
 }
 
 // VerifyEmail godoc
@@ -625,8 +709,8 @@ func (h *AuthHandler) SendVerificationEmail(c *gin.Context) {
 // @Tags         Auth
 // @Produce      json
 // @Param        token query string true "Token de verificação"
-// @Success      200 {object} map[string]interface{}
-// @Failure      400 {object} map[string]interface{}
+// @Success      200 {object} handler.messageResponse
+// @Failure      400 {object} handler.errorResponse
 // @Router       /auth/verify-email [get]
 func (h *AuthHandler) VerifyEmail(c *gin.Context) {
 	tokenStr := c.Query("token")
@@ -654,8 +738,8 @@ func (h *AuthHandler) VerifyEmail(c *gin.Context) {
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
-// @Param        body body object true "Email do usuário" example({"email":"joao@email.com"})
-// @Success      200 {object} map[string]interface{}
+// @Param        body body handler.emailRequest true "Email do usuário"
+// @Success      200 {object} handler.forgotPasswordResponse
 // @Router       /auth/forgot-password [post]
 func (h *AuthHandler) ForgotPassword(c *gin.Context) {
 	var req struct {
@@ -691,9 +775,9 @@ func (h *AuthHandler) ForgotPassword(c *gin.Context) {
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
-// @Param        body body object true "Token e nova senha" example({"token":"...","password":"NovaSenha123"})
-// @Success      200 {object} map[string]interface{}
-// @Failure      400 {object} map[string]interface{}
+// @Param        body body handler.resetPasswordRequest true "Token e nova senha"
+// @Success      200 {object} handler.messageResponse
+// @Failure      400 {object} handler.errorResponse
 // @Router       /auth/reset-password [post]
 func (h *AuthHandler) ResetPassword(c *gin.Context) {
 	var req struct {
@@ -736,9 +820,9 @@ func (h *AuthHandler) ResetPassword(c *gin.Context) {
 // @Security     BearerAuth
 // @Accept       json
 // @Produce      json
-// @Param        body body object true "Novo nome" example({"name":"Novo Nome"})
-// @Success      200 {object} map[string]interface{}
-// @Failure      400 {object} map[string]interface{}
+// @Param        body body handler.updateNameRequest true "Novo nome"
+// @Success      200 {object} handler.updateProfileResponse
+// @Failure      400 {object} handler.errorResponse
 // @Router       /auth/profile [put]
 func (h *AuthHandler) UpdateProfile(c *gin.Context) {
 	userID, _ := c.Get("user_id")
@@ -778,10 +862,10 @@ func (h *AuthHandler) UpdateProfile(c *gin.Context) {
 // @Security     BearerAuth
 // @Accept       json
 // @Produce      json
-// @Param        body body object true "Senha atual e nova" example({"current_password":"Senha123","new_password":"NovaSenha456"})
-// @Success      200 {object} map[string]interface{}
-// @Failure      400 {object} map[string]interface{}
-// @Failure      401 {object} map[string]interface{}
+// @Param        body body handler.changePasswordRequest true "Senha atual e nova"
+// @Success      200 {object} handler.messageResponse
+// @Failure      400 {object} handler.errorResponse
+// @Failure      401 {object} handler.errorResponse
 // @Router       /auth/change-password [post]
 func (h *AuthHandler) ChangePassword(c *gin.Context) {
 	userID, _ := c.Get("user_id")
@@ -822,6 +906,144 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Senha alterada com sucesso."})
+}
+
+// SendPhoneVerification godoc
+// @Summary      Enviar código de verificação por SMS
+// @Description  Gera um código de 6 dígitos, armazena no Redis (5 min TTL) e envia via SMS. Rate limit: 1 por minuto.
+// @Tags         Auth
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {object} handler.messageResponse
+// @Failure      400 {object} handler.errorResponse
+// @Failure      429 {object} handler.errorResponse
+// @Router       /auth/verify-phone/send [post]
+func (h *AuthHandler) SendPhoneVerification(c *gin.Context) {
+	userID, _ := c.Get("user_id")
+	u, err := h.userRepo.FindByID(c.Request.Context(), userID.(string))
+	if err != nil || u == nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Usuário não encontrado."})
+		return
+	}
+	if u.PhoneVerified {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Celular já verificado."})
+		return
+	}
+	if u.PhoneNumber == nil || *u.PhoneNumber == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nenhum número de celular cadastrado."})
+		return
+	}
+
+	// Rate limit: 1 SMS per minute per user
+	rateLimitKey := fmt.Sprintf("phone_verify_rate:%s", u.ID)
+	exists, _ := h.rdb.Exists(c.Request.Context(), rateLimitKey).Result()
+	if exists > 0 {
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "Aguarde 1 minuto antes de solicitar outro código."})
+		return
+	}
+
+	// Generate 6-digit code
+	code, err := generateSecureCode(6)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao gerar código."})
+		return
+	}
+
+	// Store code in Redis with 5-min TTL
+	codeKey := fmt.Sprintf("phone_verify_code:%s", u.ID)
+	h.rdb.Set(c.Request.Context(), codeKey, code, 5*time.Minute)
+
+	// Set rate limit (1 minute)
+	h.rdb.Set(c.Request.Context(), rateLimitKey, "1", 1*time.Minute)
+
+	// Send SMS
+	msg := fmt.Sprintf("Ticketify: seu código de verificação é %s. Válido por 5 minutos.", code)
+	if err := h.smsService.SendSMS(c.Request.Context(), *u.PhoneNumber, msg); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao enviar SMS."})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Código enviado por SMS."})
+}
+
+// VerifyPhone godoc
+// @Summary      Verificar celular com código SMS
+// @Description  Valida o código de 6 dígitos enviado por SMS e marca o celular como verificado.
+// @Tags         Auth
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        body body handler.verifyPhoneRequest true "Código SMS"
+// @Success      200 {object} handler.messageResponse
+// @Failure      400 {object} handler.errorResponse
+// @Router       /auth/verify-phone [post]
+func (h *AuthHandler) VerifyPhone(c *gin.Context) {
+	userID, _ := c.Get("user_id")
+	var req struct {
+		Code string `json:"code" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Código é obrigatório."})
+		return
+	}
+
+	codeKey := fmt.Sprintf("phone_verify_code:%s", userID.(string))
+	storedCode, err := h.rdb.Get(c.Request.Context(), codeKey).Result()
+	if err != nil || storedCode == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Código expirado ou inválido. Solicite um novo."})
+		return
+	}
+
+	if storedCode != req.Code {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Código incorreto."})
+		return
+	}
+
+	// Delete used code
+	h.rdb.Del(c.Request.Context(), codeKey)
+
+	if err := h.userRepo.SetPhoneVerified(c.Request.Context(), userID.(string)); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao verificar celular."})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Celular verificado com sucesso."})
+}
+
+// GetVerificationStatus godoc
+// @Summary      Consultar status de verificação
+// @Description  Retorna se o email e o celular do usuário estão verificados.
+// @Tags         Auth
+// @Security     BearerAuth
+// @Produce      json
+// @Success      200 {object} handler.verificationStatusResponse
+// @Router       /auth/verification-status [get]
+func (h *AuthHandler) GetVerificationStatus(c *gin.Context) {
+	userID, _ := c.Get("user_id")
+	u, err := h.userRepo.FindByID(c.Request.Context(), userID.(string))
+	if err != nil || u == nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Usuário não encontrado."})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"email_verified": u.EmailVerified,
+		"phone_verified": u.PhoneVerified,
+		"phone_number":   u.PhoneNumber,
+	})
+}
+
+// generateSecureCode generates a cryptographically secure numeric code of the given length.
+func generateSecureCode(length int) (string, error) {
+	code := ""
+	for i := 0; i < length; i++ {
+		n, err := rand.Int(rand.Reader, big.NewInt(10))
+		if err != nil {
+			return "", err
+		}
+		code += fmt.Sprintf("%d", n.Int64())
+	}
+	return code, nil
 }
 
 func (h *AuthHandler) generateEmailToken(userID, purpose string) (string, error) {

@@ -23,6 +23,7 @@ type TicketPDFData struct {
 	State          string
 	TicketTypeName string
 	HolderName     string
+	TicketID       string
 	TicketCode     string
 	IsTransferred  bool
 }
@@ -115,7 +116,11 @@ func (s *PDFService) GenerateTicketPDF(data TicketPDFData) ([]byte, error) {
 	y += 15
 
 	// QR Code
-	qrBytes, err := qrcode.Encode(data.TicketCode, qrcode.Medium, 150)
+	qrContent := data.TicketCode
+	if data.TicketID != "" {
+		qrContent = fmt.Sprintf("TICKETIFY:%s:%s", data.TicketID, data.TicketCode)
+	}
+	qrBytes, err := qrcode.Encode(qrContent, qrcode.Medium, 150)
 	if err == nil {
 		opt := fpdf.ImageOptions{ImageType: "PNG"}
 		pdf.RegisterImageOptionsReader("qr", opt, bytes.NewReader(qrBytes))

@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 const navItems = [
   { href: '/dashboard', label: 'Visão Geral' },
   { href: '/events/create', label: 'Criar Evento' },
+  { href: '/dashboard/scanner', label: 'Validar Ingressos' },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { QRCodeSVG } from 'qrcode.react';
 import { api, type Ticket } from '@/lib/api-client';
 import { useAuth } from '@/contexts/AuthContext';
 import Card from '@/components/ui/Card';
@@ -96,14 +97,14 @@ export default function TicketDetailPage() {
               </div>
             </div>
 
-            {/* QR Code placeholder */}
+            {/* QR Code */}
             <div className="bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 rounded-lg p-8 mb-6 inline-block">
-              <div className="w-48 h-48 bg-gray-100 dark:bg-gray-700 flex items-center justify-center rounded">
-                <div className="text-center">
-                  <div className="text-4xl mb-2">🎫</div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 break-all font-mono">{ticket.code.slice(0, 16)}</p>
-                </div>
-              </div>
+              <QRCodeSVG
+                value={qrData}
+                size={192}
+                level="M"
+                fgColor={ticket.is_used ? '#d1d5db' : '#111827'}
+              />
             </div>
 
             <div className="space-y-2 text-sm">
@@ -121,7 +122,6 @@ export default function TicketDetailPage() {
               )}
             </div>
 
-            <input type="hidden" value={qrData} />
           </Card>
         </div>
       </div>

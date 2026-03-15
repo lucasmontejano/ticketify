@@ -6,16 +6,18 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/ticketify/ticketify-api/internal/domain/order"
+	"github.com/ticketify/ticketify-api/internal/domain/user"
 	"github.com/ticketify/ticketify-api/internal/service"
 )
 
 type OrderHandler struct {
 	orderRepo    order.Repository
 	orderService *service.OrderService
+	userRepo     user.Repository
 }
 
-func NewOrderHandler(repo order.Repository, svc *service.OrderService) *OrderHandler {
-	return &OrderHandler{orderRepo: repo, orderService: svc}
+func NewOrderHandler(repo order.Repository, svc *service.OrderService, userRepo user.Repository) *OrderHandler {
+	return &OrderHandler{orderRepo: repo, orderService: svc, userRepo: userRepo}
 }
 
 // CreateOrder godoc
@@ -24,9 +26,9 @@ func NewOrderHandler(repo order.Repository, svc *service.OrderService) *OrderHan
 // @Security     BearerAuth
 // @Accept       json
 // @Produce      json
-// @Param        body body object true "Dados do pedido"
-// @Success      201 {object} map[string]interface{}
-// @Failure      400 {object} map[string]interface{}
+// @Param        body body order.CreateOrderRequest true "Dados do pedido"
+// @Success      201 {object} handler.singleOrderResponse
+// @Failure      400 {object} handler.errorResponse
 // @Router       /orders [post]
 func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	var req order.CreateOrderRequest
@@ -36,6 +38,21 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	}
 
 	userID, _ := c.Get("user_id")
+
+	// Check email verification
+	u, err := h.userRepo.FindByID(c.Request.Context(), userID.(string))
+	if err != nil || u == nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Usuário não encontrado."})
+		return
+	}
+	if !u.EmailVerified {
+		c.JSON(http.StatusForbidden, gin.H{
+			"error":              "Verifique seu email antes de realizar compras.",
+			"email_not_verified": true,
+		})
+		return
+	}
+
 	ip := c.ClientIP()
 	ua := c.GetHeader("User-Agent")
 
@@ -63,7 +80,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 // @Produce      json
 // @Param        page query int false "Página" default(1)
 // @Param        per_page query int false "Itens por página" default(20)
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.listOrdersResponse
 // @Router       /orders/me [get]
 func (h *OrderHandler) ListMyOrders(c *gin.Context) {
 	userID, _ := c.Get("user_id")
@@ -85,7 +102,7 @@ func (h *OrderHandler) ListMyOrders(c *gin.Context) {
 // @Security     BearerAuth
 // @Produce      json
 // @Param        id path string true "ID do pedido"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.singleOrderResponse
 // @Router       /orders/{id} [get]
 func (h *OrderHandler) GetOrder(c *gin.Context) {
 	id := c.Param("id")
@@ -111,7 +128,14 @@ func (h *OrderHandler) GetOrder(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"order": o})
 }
 
-// GetOrderStatus returns just the status of an order (lightweight endpoint for polling)
+// GetOrderStatus godoc
+// @Summary      Status de um pedido (polling)
+// @Tags         Orders
+// @Security     BearerAuth
+// @Produce      json
+// @Param        id path string true "ID do pedido"
+// @Success      200 {object} handler.orderStatusResponse
+// @Router       /orders/{id}/status [get]
 func (h *OrderHandler) GetOrderStatus(c *gin.Context) {
 	id := c.Param("id")
 	userID, _ := c.Get("user_id")
@@ -142,7 +166,7 @@ func (h *OrderHandler) GetOrderStatus(c *gin.Context) {
 // @Security     BearerAuth
 // @Produce      json
 // @Param        id path string true "ID do pedido"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.messageResponse
 // @Router       /orders/{id}/cancel [post]
 func (h *OrderHandler) CancelOrder(c *gin.Context) {
 	id := c.Param("id")

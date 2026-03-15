@@ -47,8 +47,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.listAlertsResponse"
                         }
                     }
                 }
@@ -72,8 +71,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.alertCountResponse"
                         }
                     }
                 }
@@ -106,8 +104,59 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.messageResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/audit-logs": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Listar logs de auditoria (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tipo de entidade",
+                        "name": "entity_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Ação",
+                        "name": "action",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Página",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Itens por página",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.auditLogsResponse"
                         }
                     }
                 }
@@ -127,12 +176,33 @@ const docTemplate = `{
                     "Admin"
                 ],
                 "summary": "Logs de fraude (admin)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Página",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Itens por página",
+                        "name": "per_page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filtrar por nível de risco (LOW, MEDIUM, HIGH, CRITICAL)",
+                        "name": "risk_level",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.fraudLogsResponse"
                         }
                     }
                 }
@@ -152,12 +222,151 @@ const docTemplate = `{
                     "Admin"
                 ],
                 "summary": "Listar pedidos (admin)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Página",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Itens por página",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.adminListOrdersResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/organizer-applications": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Listar solicitações de organizadores (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Filtrar por status (PENDING, APPROVED, REJECTED)",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Página",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Itens por página",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.listApplicationsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/organizer-applications/{id}/approve": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Aprovar solicitação de organizador (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID da solicitação",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.messageResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/organizer-applications/{id}/reject": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Rejeitar solicitação de organizador (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID da solicitação",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Motivo da rejeição",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/application.RejectRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.messageResponse"
                         }
                     }
                 }
@@ -181,8 +390,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.platformStatsResponse"
                         }
                     }
                 }
@@ -202,12 +410,27 @@ const docTemplate = `{
                     "Admin"
                 ],
                 "summary": "Listar usuários (admin)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Página",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Itens por página",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.listUsersResponse"
                         }
                     }
                 }
@@ -240,8 +463,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.getUserResponse"
                         }
                     }
                 }
@@ -278,7 +500,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "type": "object"
+                            "$ref": "#/definitions/handler.blockUserRequest"
                         }
                     }
                 ],
@@ -286,8 +508,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.messageResponse"
                         }
                     }
                 }
@@ -320,8 +541,223 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.messageResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/2fa/disable": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Desativar 2FA",
+                "parameters": [
+                    {
+                        "description": "Senha para confirmação",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handler.passwordRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.messageResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/2fa/setup": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Gerar segredo TOTP para 2FA",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.setup2FAResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/2fa/validate": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Validar código TOTP durante login",
+                "parameters": [
+                    {
+                        "description": "Token parcial e código TOTP",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handler.partialTokenRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.loginResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/2fa/verify": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Verificar código TOTP e ativar 2FA",
+                "parameters": [
+                    {
+                        "description": "Código TOTP",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handler.codeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.messageResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/change-password": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Alterar senha (autenticado)",
+                "parameters": [
+                    {
+                        "description": "Senha atual e nova",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handler.changePasswordRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.messageResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/forgot-password": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Solicitar reset de senha",
+                "parameters": [
+                    {
+                        "description": "Email do usuário",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handler.emailRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.forgotPasswordResponse"
                         }
                     }
                 }
@@ -346,7 +782,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "type": "object"
+                            "$ref": "#/definitions/handler.loginRequest"
                         }
                     }
                 ],
@@ -354,15 +790,13 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.loginResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.errorResponse"
                         }
                     }
                 }
@@ -386,8 +820,51 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.messageResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/profile": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Atualizar nome do perfil",
+                "parameters": [
+                    {
+                        "description": "Novo nome",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handler.updateNameRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.updateProfileResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
                         }
                     }
                 }
@@ -411,8 +888,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.loginResponse"
                         }
                     }
                 }
@@ -437,7 +913,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "type": "object"
+                            "$ref": "#/definitions/handler.registerRequest"
                         }
                     }
                 ],
@@ -445,22 +921,223 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.registerResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.errorResponse"
                         }
                     },
                     "429": {
                         "description": "Too Many Requests",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/reset-password": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Redefinir senha com token",
+                "parameters": [
+                    {
+                        "description": "Token e nova senha",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handler.resetPasswordRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.messageResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/verification-status": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Retorna se o email e o celular do usuário estão verificados.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Consultar status de verificação",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.verificationStatusResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/verify-email": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Verificar email com token",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Token de verificação",
+                        "name": "token",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.messageResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/verify-email/send": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Enviar email de verificação",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.sendEmailResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/verify-phone": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Valida o código de 6 dígitos enviado por SMS e marca o celular como verificado.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Verificar celular com código SMS",
+                "parameters": [
+                    {
+                        "description": "Código SMS",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handler.verifyPhoneRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.messageResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/verify-phone/send": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Gera um código de 6 dígitos, armazena no Redis (5 min TTL) e envia via SMS. Rate limit: 1 por minuto.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Enviar código de verificação por SMS",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.messageResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
                         }
                     }
                 }
@@ -484,8 +1161,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.myEventsResponse"
                         }
                     }
                 }
@@ -518,11 +1194,36 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.attendeesResponse"
                         }
                     }
                 }
+            }
+        },
+        "/dashboard/events/{id}/live": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Stream de vendas em tempo real (SSE)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID do evento",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {}
             }
         },
         "/dashboard/events/{id}/stats": {
@@ -552,8 +1253,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.eventStatsResponse"
                         }
                     }
                 }
@@ -577,8 +1277,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.revenueResponse"
                         }
                     }
                 }
@@ -623,8 +1322,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.listEventsResponse"
                         }
                     }
                 }
@@ -652,7 +1350,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "type": "object"
+                            "$ref": "#/definitions/event.CreateEventRequest"
                         }
                     }
                 ],
@@ -660,15 +1358,13 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.singleEventResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.errorResponse"
                         }
                     }
                 }
@@ -696,15 +1392,13 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.singleEventResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.errorResponse"
                         }
                     }
                 }
@@ -739,7 +1433,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "type": "object"
+                            "$ref": "#/definitions/event.UpdateEventRequest"
                         }
                     }
                 ],
@@ -747,15 +1441,13 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.singleEventResponse"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.errorResponse"
                         }
                     }
                 }
@@ -786,8 +1478,293 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.messageResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/ticket-types": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "TicketTypes"
+                ],
+                "summary": "Listar tipos de ingresso de um evento",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID do evento",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.listTicketTypesResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "TicketTypes"
+                ],
+                "summary": "Criar tipo de ingresso para evento",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID do evento",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Dados do tipo de ingresso",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/tickettype.CreateTicketTypeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/handler.singleTicketTypeResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/ticket-types/{typeId}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "TicketTypes"
+                ],
+                "summary": "Atualizar tipo de ingresso",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID do evento",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID do tipo",
+                        "name": "typeId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Dados a atualizar",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/tickettype.UpdateTicketTypeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.singleTicketTypeResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "TicketTypes"
+                ],
+                "summary": "Desativar tipo de ingresso",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID do evento",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID do tipo",
+                        "name": "typeId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.messageResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/waitlist": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Waitlist"
+                ],
+                "summary": "Entrar na lista de espera",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID do evento",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.joinWaitlistResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Waitlist"
+                ],
+                "summary": "Sair da lista de espera",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID do evento",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.messageResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/waitlist/count": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Waitlist"
+                ],
+                "summary": "Contar pessoas na lista de espera (público)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID do evento",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.waitlistCountResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/waitlist/position": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Waitlist"
+                ],
+                "summary": "Verificar posição na lista de espera",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID do evento",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.waitlistPositionResponse"
                         }
                     }
                 }
@@ -817,7 +1794,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "type": "object"
+                            "$ref": "#/definitions/order.CreateOrderRequest"
                         }
                     }
                 ],
@@ -825,15 +1802,13 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.singleOrderResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.errorResponse"
                         }
                     }
                 }
@@ -853,12 +1828,27 @@ const docTemplate = `{
                     "Orders"
                 ],
                 "summary": "Listar meus pedidos",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Página",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Itens por página",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.listOrdersResponse"
                         }
                     }
                 }
@@ -891,8 +1881,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.singleOrderResponse"
                         }
                     }
                 }
@@ -925,8 +1914,102 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.messageResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/orders/{id}/status": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Orders"
+                ],
+                "summary": "Status de um pedido (polling)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID do pedido",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.orderStatusResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/organizer-applications": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Organizer Applications"
+                ],
+                "summary": "Enviar solicitação para se tornar organizador",
+                "parameters": [
+                    {
+                        "description": "Dados da solicitação",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/application.CreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/handler.submitApplicationResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/organizer-applications/me": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Organizer Applications"
+                ],
+                "summary": "Ver status da minha solicitação",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.getApplicationResponse"
                         }
                     }
                 }
@@ -959,8 +2042,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.createPreferenceResponse"
                         }
                     }
                 }
@@ -982,8 +2064,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.webhookResponse"
                         }
                     }
                 }
@@ -1003,12 +2084,27 @@ const docTemplate = `{
                     "Tickets"
                 ],
                 "summary": "Listar meus ingressos",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Página",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 20,
+                        "description": "Itens por página",
+                        "name": "per_page",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.listTicketsResponse"
                         }
                     }
                 }
@@ -1041,8 +2137,85 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.singleTicketResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/tickets/{id}/pdf": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/pdf"
+                ],
+                "tags": [
+                    "Tickets"
+                ],
+                "summary": "Baixar PDF do ingresso",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID do ingresso",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
+        "/tickets/{id}/transfer": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Tickets"
+                ],
+                "summary": "Transferir ingresso para outro usuário",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID do ingresso",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "CPF do destinatário",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/transfer.TransferRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.transferTicketResponse"
                         }
                     }
                 }
@@ -1075,10 +2248,1699 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/handler.validateTicketResponse"
                         }
                     }
+                }
+            }
+        },
+        "/uploads/image": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Uploads"
+                ],
+                "summary": "Upload de imagem para eventos",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "Arquivo de imagem (max 5MB, JPG/PNG/WebP/GIF)",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.uploadResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "application.CreateRequest": {
+            "type": "object",
+            "required": [
+                "categories",
+                "city",
+                "description",
+                "phone",
+                "state"
+            ],
+            "properties": {
+                "categories": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "city": {
+                    "type": "string",
+                    "example": "São Paulo"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Produtor de eventos musicais há 5 anos"
+                },
+                "phone": {
+                    "type": "string",
+                    "example": "+5511999999999"
+                },
+                "social_media_url": {
+                    "type": "string",
+                    "example": "https://instagram.com/meuevento"
+                },
+                "state": {
+                    "type": "string",
+                    "example": "SP"
+                },
+                "website_url": {
+                    "type": "string",
+                    "example": "https://meueventobr.com"
+                }
+            }
+        },
+        "application.RejectRequest": {
+            "type": "object",
+            "required": [
+                "reason"
+            ],
+            "properties": {
+                "reason": {
+                    "type": "string",
+                    "example": "Documentação insuficiente"
+                }
+            }
+        },
+        "event.CreateEventRequest": {
+            "type": "object",
+            "required": [
+                "category",
+                "city",
+                "description",
+                "event_date",
+                "name",
+                "state",
+                "venue"
+            ],
+            "properties": {
+                "category": {
+                    "type": "string",
+                    "example": "show"
+                },
+                "city": {
+                    "type": "string",
+                    "example": "Rio de Janeiro"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "O maior festival de música do Brasil"
+                },
+                "event_date": {
+                    "type": "string",
+                    "example": "2026-09-15T18:00:00Z"
+                },
+                "image_url": {
+                    "type": "string",
+                    "example": "https://exemplo.com/imagem.jpg"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Rock in Rio 2026"
+                },
+                "price": {
+                    "type": "number",
+                    "example": 150
+                },
+                "state": {
+                    "type": "string",
+                    "example": "RJ"
+                },
+                "ticket_types": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.TicketTypeInput"
+                    }
+                },
+                "total_tickets": {
+                    "type": "integer",
+                    "example": 500
+                },
+                "turnstile_token": {
+                    "type": "string",
+                    "example": "0.abc123"
+                },
+                "venue": {
+                    "type": "string",
+                    "example": "Parque Olímpico"
+                }
+            }
+        },
+        "event.TicketTypeInput": {
+            "type": "object",
+            "required": [
+                "name",
+                "price",
+                "total_quantity"
+            ],
+            "properties": {
+                "description": {
+                    "type": "string",
+                    "example": "Acesso à pista"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Pista"
+                },
+                "price": {
+                    "type": "number",
+                    "minimum": 0,
+                    "example": 150
+                },
+                "sort_order": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "total_quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "example": 400
+                }
+            }
+        },
+        "event.UpdateEventRequest": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string",
+                    "example": "show"
+                },
+                "city": {
+                    "type": "string",
+                    "example": "Rio de Janeiro"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Festival atualizado"
+                },
+                "event_date": {
+                    "type": "string",
+                    "example": "2026-09-16T18:00:00Z"
+                },
+                "image_url": {
+                    "type": "string",
+                    "example": "https://exemplo.com/imagem.jpg"
+                },
+                "is_active": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Rock in Rio 2026"
+                },
+                "price": {
+                    "type": "number",
+                    "example": 180
+                },
+                "state": {
+                    "type": "string",
+                    "example": "RJ"
+                },
+                "total_tickets": {
+                    "type": "integer",
+                    "example": 600
+                },
+                "venue": {
+                    "type": "string",
+                    "example": "Parque Olímpico"
+                }
+            }
+        },
+        "handler.adminListOrdersResponse": {
+            "type": "object",
+            "properties": {
+                "orders": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handler.adminOrderSwagger"
+                    }
+                },
+                "page": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "per_page": {
+                    "type": "integer",
+                    "example": 20
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 3200
+                }
+            }
+        },
+        "handler.adminOrderSwagger": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number",
+                    "example": 300
+                },
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-01-15T10:30:00Z"
+                },
+                "event_id": {
+                    "type": "string",
+                    "example": "660e8400-e29b-41d4-a716-446655440000"
+                },
+                "fraud_score": {
+                    "type": "number",
+                    "example": 15
+                },
+                "id": {
+                    "type": "string",
+                    "example": "880e8400-e29b-41d4-a716-446655440000"
+                },
+                "is_high_risk": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "quantity": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "status": {
+                    "type": "string",
+                    "example": "CONFIRMED"
+                },
+                "user_id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                }
+            }
+        },
+        "handler.adminUserDetailSwagger": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-01-15T10:30:00Z"
+                },
+                "email": {
+                    "type": "string",
+                    "example": "joao@email.com"
+                },
+                "fraud_flags": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "is_blocked": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "name": {
+                    "type": "string",
+                    "example": "João Silva"
+                },
+                "role": {
+                    "type": "string",
+                    "example": "BUYER"
+                },
+                "trust_score": {
+                    "type": "number",
+                    "example": 50
+                },
+                "updated_at": {
+                    "type": "string",
+                    "example": "2026-01-16T08:00:00Z"
+                }
+            }
+        },
+        "handler.adminUserSwagger": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-01-15T10:30:00Z"
+                },
+                "email": {
+                    "type": "string",
+                    "example": "joao@email.com"
+                },
+                "fraud_flags": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "is_blocked": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "name": {
+                    "type": "string",
+                    "example": "João Silva"
+                },
+                "role": {
+                    "type": "string",
+                    "example": "BUYER"
+                },
+                "trust_score": {
+                    "type": "number",
+                    "example": 50
+                }
+            }
+        },
+        "handler.alertCountResponse": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer",
+                    "example": 3
+                }
+            }
+        },
+        "handler.alertSwagger": {
+            "type": "object",
+            "properties": {
+                "acknowledged": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "acknowledged_at": {
+                    "type": "string",
+                    "example": "2026-01-15T11:00:00Z"
+                },
+                "acknowledged_by": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-01-15T10:30:00Z"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "dd0e8400-e29b-41d4-a716-446655440000"
+                },
+                "message": {
+                    "type": "string",
+                    "example": "Detectado aumento de 300% em tentativas de fraude na última hora."
+                },
+                "severity": {
+                    "type": "string",
+                    "example": "WARNING"
+                },
+                "title": {
+                    "type": "string",
+                    "example": "Pico de atividade suspeita"
+                },
+                "type": {
+                    "type": "string",
+                    "example": "FRAUD_SPIKE"
+                }
+            }
+        },
+        "handler.applicationSwagger": {
+            "type": "object",
+            "properties": {
+                "city": {
+                    "type": "string",
+                    "example": "São Paulo"
+                },
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-01-15T10:30:00Z"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Produtor de eventos musicais há 5 anos"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "ee0e8400-e29b-41d4-a716-446655440000"
+                },
+                "phone": {
+                    "type": "string",
+                    "example": "+5511999999999"
+                },
+                "social_media_url": {
+                    "type": "string",
+                    "example": "https://instagram.com/meuevento"
+                },
+                "state": {
+                    "type": "string",
+                    "example": "SP"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "PENDING"
+                },
+                "user_id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "website_url": {
+                    "type": "string",
+                    "example": "https://meueventobr.com"
+                }
+            }
+        },
+        "handler.attendeeSwagger": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "example": "TKT-A1B2C3D4"
+                },
+                "email": {
+                    "type": "string",
+                    "example": "maria@email.com"
+                },
+                "is_used": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Maria Santos"
+                },
+                "ticket_id": {
+                    "type": "string",
+                    "example": "990e8400-e29b-41d4-a716-446655440000"
+                },
+                "used_at": {
+                    "type": "string",
+                    "example": "2026-09-15T20:00:00Z"
+                }
+            }
+        },
+        "handler.attendeesResponse": {
+            "type": "object",
+            "properties": {
+                "attendees": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handler.attendeeSwagger"
+                    }
+                }
+            }
+        },
+        "handler.auditLogSwagger": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "example": "BLOCK_USER"
+                },
+                "admin_name": {
+                    "type": "string",
+                    "example": "Admin User"
+                },
+                "admin_user_id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-01-15T10:30:00Z"
+                },
+                "entity_id": {
+                    "type": "string",
+                    "example": "660e8400-e29b-41d4-a716-446655440000"
+                },
+                "entity_type": {
+                    "type": "string",
+                    "example": "USER"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "cc0e8400-e29b-41d4-a716-446655440000"
+                },
+                "ip_address": {
+                    "type": "string",
+                    "example": "192.168.1.1"
+                }
+            }
+        },
+        "handler.auditLogsResponse": {
+            "type": "object",
+            "properties": {
+                "audit_logs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handler.auditLogSwagger"
+                    }
+                },
+                "page": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "per_page": {
+                    "type": "integer",
+                    "example": 20
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 100
+                }
+            }
+        },
+        "handler.blockUserRequest": {
+            "type": "object",
+            "properties": {
+                "reason": {
+                    "type": "string",
+                    "example": "Fraude detectada"
+                }
+            }
+        },
+        "handler.changePasswordRequest": {
+            "type": "object",
+            "required": [
+                "current_password",
+                "new_password"
+            ],
+            "properties": {
+                "current_password": {
+                    "type": "string",
+                    "example": "Senha123"
+                },
+                "new_password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "example": "NovaSenha456"
+                }
+            }
+        },
+        "handler.codeRequest": {
+            "type": "object",
+            "required": [
+                "code"
+            ],
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "example": "123456"
+                }
+            }
+        },
+        "handler.createPreferenceResponse": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "example": "123456789-abcdef"
+                },
+                "init_point": {
+                    "type": "string",
+                    "example": "https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=123456789-abcdef"
+                }
+            }
+        },
+        "handler.emailRequest": {
+            "type": "object",
+            "required": [
+                "email"
+            ],
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "example": "joao@email.com"
+                }
+            }
+        },
+        "handler.errorResponse": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string",
+                    "example": "Dados inválidos."
+                }
+            }
+        },
+        "handler.eventStatsResponse": {
+            "type": "object",
+            "properties": {
+                "stats": {
+                    "$ref": "#/definitions/handler.eventStatsSwagger"
+                }
+            }
+        },
+        "handler.eventStatsSwagger": {
+            "type": "object",
+            "properties": {
+                "revenue": {
+                    "type": "number",
+                    "example": 18000
+                },
+                "tickets_sold": {
+                    "type": "integer",
+                    "example": 150
+                },
+                "total_orders": {
+                    "type": "integer",
+                    "example": 120
+                }
+            }
+        },
+        "handler.eventSwagger": {
+            "type": "object",
+            "properties": {
+                "available_tickets": {
+                    "type": "integer",
+                    "example": 350
+                },
+                "category": {
+                    "type": "string",
+                    "example": "show"
+                },
+                "city": {
+                    "type": "string",
+                    "example": "Rio de Janeiro"
+                },
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-01-15T10:30:00Z"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "O maior festival de música do Brasil"
+                },
+                "event_date": {
+                    "type": "string",
+                    "example": "2026-09-15T18:00:00Z"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "image_url": {
+                    "type": "string",
+                    "example": "https://exemplo.com/imagem.jpg"
+                },
+                "is_active": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Rock in Rio 2026"
+                },
+                "organizer_id": {
+                    "type": "string",
+                    "example": "660e8400-e29b-41d4-a716-446655440000"
+                },
+                "price": {
+                    "type": "number",
+                    "example": 150
+                },
+                "state": {
+                    "type": "string",
+                    "example": "RJ"
+                },
+                "total_tickets": {
+                    "type": "integer",
+                    "example": 500
+                },
+                "venue": {
+                    "type": "string",
+                    "example": "Parque Olímpico"
+                }
+            }
+        },
+        "handler.forgotPasswordResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "example": "Se o email estiver cadastrado, você receberá instruções para redefinir sua senha."
+                },
+                "token": {
+                    "type": "string",
+                    "example": "eyJhbGciOiJIUzI1NiIs..."
+                }
+            }
+        },
+        "handler.fraudLogSwagger": {
+            "type": "object",
+            "properties": {
+                "blocked": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-01-15T10:30:00Z"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "ff0e8400-e29b-41d4-a716-446655440000"
+                },
+                "order_amount": {
+                    "type": "number",
+                    "example": 300
+                },
+                "order_id": {
+                    "type": "string",
+                    "example": "880e8400-e29b-41d4-a716-446655440000"
+                },
+                "order_status": {
+                    "type": "string",
+                    "example": "REJECTED"
+                },
+                "reason": {
+                    "type": "string",
+                    "example": "IP suspeito; múltiplas tentativas"
+                },
+                "risk_level": {
+                    "type": "string",
+                    "example": "HIGH"
+                },
+                "score": {
+                    "type": "number",
+                    "example": 85
+                },
+                "user_email": {
+                    "type": "string",
+                    "example": "joao@email.com"
+                },
+                "user_id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "user_name": {
+                    "type": "string",
+                    "example": "João Silva"
+                }
+            }
+        },
+        "handler.fraudLogsResponse": {
+            "type": "object",
+            "properties": {
+                "fraud_logs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handler.fraudLogSwagger"
+                    }
+                },
+                "page": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "per_page": {
+                    "type": "integer",
+                    "example": 20
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 25
+                }
+            }
+        },
+        "handler.getApplicationResponse": {
+            "type": "object",
+            "properties": {
+                "application": {
+                    "$ref": "#/definitions/handler.applicationSwagger"
+                }
+            }
+        },
+        "handler.getUserResponse": {
+            "type": "object",
+            "properties": {
+                "user": {
+                    "$ref": "#/definitions/handler.adminUserDetailSwagger"
+                }
+            }
+        },
+        "handler.joinWaitlistResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "example": "Adicionado à lista de espera."
+                },
+                "position": {
+                    "type": "integer",
+                    "example": 5
+                }
+            }
+        },
+        "handler.listAlertsResponse": {
+            "type": "object",
+            "properties": {
+                "alerts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handler.alertSwagger"
+                    }
+                }
+            }
+        },
+        "handler.listApplicationsResponse": {
+            "type": "object",
+            "properties": {
+                "applications": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handler.applicationSwagger"
+                    }
+                },
+                "page": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "per_page": {
+                    "type": "integer",
+                    "example": 20
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 10
+                }
+            }
+        },
+        "handler.listEventsResponse": {
+            "type": "object",
+            "properties": {
+                "events": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handler.eventSwagger"
+                    }
+                },
+                "page": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "per_page": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 42
+                }
+            }
+        },
+        "handler.listOrdersResponse": {
+            "type": "object",
+            "properties": {
+                "orders": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handler.orderSwagger"
+                    }
+                },
+                "page": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "per_page": {
+                    "type": "integer",
+                    "example": 20
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 5
+                }
+            }
+        },
+        "handler.listTicketTypesResponse": {
+            "type": "object",
+            "properties": {
+                "ticket_types": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handler.ticketTypeSwagger"
+                    }
+                }
+            }
+        },
+        "handler.listTicketsResponse": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "per_page": {
+                    "type": "integer",
+                    "example": 20
+                },
+                "tickets": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handler.ticketSwagger"
+                    }
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 3
+                }
+            }
+        },
+        "handler.listUsersResponse": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "per_page": {
+                    "type": "integer",
+                    "example": 20
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 150
+                },
+                "users": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handler.adminUserSwagger"
+                    }
+                }
+            }
+        },
+        "handler.loginRequest": {
+            "type": "object",
+            "required": [
+                "email",
+                "password"
+            ],
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "example": "joao@email.com"
+                },
+                "password": {
+                    "type": "string",
+                    "example": "Senha123"
+                }
+            }
+        },
+        "handler.loginResponse": {
+            "type": "object",
+            "properties": {
+                "token": {
+                    "type": "string",
+                    "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                },
+                "user": {
+                    "$ref": "#/definitions/handler.userResponseSwagger"
+                }
+            }
+        },
+        "handler.messageResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "example": "Operação realizada com sucesso."
+                }
+            }
+        },
+        "handler.myEventsResponse": {
+            "type": "object",
+            "properties": {
+                "events": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handler.eventSwagger"
+                    }
+                }
+            }
+        },
+        "handler.orderStatusResponse": {
+            "type": "object",
+            "properties": {
+                "status": {
+                    "type": "string",
+                    "example": "CONFIRMED"
+                }
+            }
+        },
+        "handler.orderSwagger": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number",
+                    "example": 300
+                },
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-01-15T10:30:00Z"
+                },
+                "currency": {
+                    "type": "string",
+                    "example": "BRL"
+                },
+                "event_id": {
+                    "type": "string",
+                    "example": "660e8400-e29b-41d4-a716-446655440000"
+                },
+                "event_name": {
+                    "type": "string",
+                    "example": "Rock in Rio 2026"
+                },
+                "fraud_score": {
+                    "type": "number",
+                    "example": 15
+                },
+                "id": {
+                    "type": "string",
+                    "example": "880e8400-e29b-41d4-a716-446655440000"
+                },
+                "is_high_risk": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "quantity": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "status": {
+                    "type": "string",
+                    "example": "PENDING"
+                },
+                "ticket_type_id": {
+                    "type": "string",
+                    "example": "770e8400-e29b-41d4-a716-446655440000"
+                },
+                "ticket_type_name": {
+                    "type": "string",
+                    "example": "Pista"
+                },
+                "user_id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                }
+            }
+        },
+        "handler.partialTokenRequest": {
+            "type": "object",
+            "required": [
+                "code",
+                "partial_token"
+            ],
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "example": "123456"
+                },
+                "partial_token": {
+                    "type": "string",
+                    "example": "eyJhbGciOiJIUzI1NiIs..."
+                }
+            }
+        },
+        "handler.passwordRequest": {
+            "type": "object",
+            "required": [
+                "password"
+            ],
+            "properties": {
+                "password": {
+                    "type": "string",
+                    "example": "Senha123"
+                }
+            }
+        },
+        "handler.platformStatsResponse": {
+            "type": "object",
+            "properties": {
+                "stats": {
+                    "$ref": "#/definitions/handler.platformStatsSwagger"
+                }
+            }
+        },
+        "handler.platformStatsSwagger": {
+            "type": "object",
+            "properties": {
+                "total_events": {
+                    "type": "integer",
+                    "example": 45
+                },
+                "total_orders": {
+                    "type": "integer",
+                    "example": 3200
+                },
+                "total_revenue": {
+                    "type": "number",
+                    "example": 425000
+                },
+                "total_tickets": {
+                    "type": "integer",
+                    "example": 8500
+                },
+                "total_users": {
+                    "type": "integer",
+                    "example": 1500
+                }
+            }
+        },
+        "handler.registerRequest": {
+            "type": "object",
+            "required": [
+                "cpf",
+                "email",
+                "name",
+                "password",
+                "phone_number"
+            ],
+            "properties": {
+                "cpf": {
+                    "type": "string",
+                    "example": "12345678909"
+                },
+                "email": {
+                    "type": "string",
+                    "example": "joao@email.com"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "João Silva"
+                },
+                "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "example": "Senha123"
+                },
+                "phone_number": {
+                    "type": "string",
+                    "example": "+5511999999999"
+                }
+            }
+        },
+        "handler.registerResponse": {
+            "type": "object",
+            "properties": {
+                "user": {
+                    "$ref": "#/definitions/handler.userResponseSwagger"
+                }
+            }
+        },
+        "handler.resetPasswordRequest": {
+            "type": "object",
+            "required": [
+                "password",
+                "token"
+            ],
+            "properties": {
+                "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "example": "NovaSenha123"
+                },
+                "token": {
+                    "type": "string",
+                    "example": "eyJhbGciOiJIUzI1NiIs..."
+                }
+            }
+        },
+        "handler.revenueResponse": {
+            "type": "object",
+            "properties": {
+                "revenue": {
+                    "$ref": "#/definitions/handler.revenueSwagger"
+                }
+            }
+        },
+        "handler.revenueSwagger": {
+            "type": "object",
+            "properties": {
+                "total_events": {
+                    "type": "integer",
+                    "example": 5
+                },
+                "total_revenue": {
+                    "type": "number",
+                    "example": 45000
+                },
+                "total_tickets": {
+                    "type": "integer",
+                    "example": 300
+                }
+            }
+        },
+        "handler.sendEmailResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "example": "Email de verificação enviado."
+                },
+                "token": {
+                    "type": "string",
+                    "example": "eyJhbGciOiJIUzI1NiIs..."
+                }
+            }
+        },
+        "handler.setup2FAResponse": {
+            "type": "object",
+            "properties": {
+                "backup_codes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "secret": {
+                    "type": "string",
+                    "example": "JBSWY3DPEHPK3PXP"
+                },
+                "url": {
+                    "type": "string",
+                    "example": "otpauth://totp/Ticketify:joao@email.com?secret=JBSWY3DPEHPK3PXP\u0026issuer=Ticketify"
+                }
+            }
+        },
+        "handler.singleEventResponse": {
+            "type": "object",
+            "properties": {
+                "event": {
+                    "$ref": "#/definitions/handler.eventSwagger"
+                }
+            }
+        },
+        "handler.singleOrderResponse": {
+            "type": "object",
+            "properties": {
+                "order": {
+                    "$ref": "#/definitions/handler.orderSwagger"
+                }
+            }
+        },
+        "handler.singleTicketResponse": {
+            "type": "object",
+            "properties": {
+                "ticket": {
+                    "$ref": "#/definitions/handler.ticketSwagger"
+                }
+            }
+        },
+        "handler.singleTicketTypeResponse": {
+            "type": "object",
+            "properties": {
+                "ticket_type": {
+                    "$ref": "#/definitions/handler.ticketTypeSwagger"
+                }
+            }
+        },
+        "handler.submitApplicationResponse": {
+            "type": "object",
+            "properties": {
+                "application": {
+                    "$ref": "#/definitions/handler.applicationSwagger"
+                },
+                "message": {
+                    "type": "string",
+                    "example": "Solicitação enviada com sucesso!"
+                }
+            }
+        },
+        "handler.ticketSwagger": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "example": "TKT-A1B2C3D4"
+                },
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-01-15T10:30:00Z"
+                },
+                "event_id": {
+                    "type": "string",
+                    "example": "660e8400-e29b-41d4-a716-446655440000"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "990e8400-e29b-41d4-a716-446655440000"
+                },
+                "is_transferred": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "is_used": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "order_id": {
+                    "type": "string",
+                    "example": "880e8400-e29b-41d4-a716-446655440000"
+                },
+                "ticket_type_name": {
+                    "type": "string",
+                    "example": "Pista"
+                },
+                "user_id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                }
+            }
+        },
+        "handler.ticketTypeSwagger": {
+            "type": "object",
+            "properties": {
+                "available_quantity": {
+                    "type": "integer",
+                    "example": 320
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Acesso à pista"
+                },
+                "event_id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "770e8400-e29b-41d4-a716-446655440000"
+                },
+                "is_active": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Pista"
+                },
+                "price": {
+                    "type": "number",
+                    "example": 150
+                },
+                "sort_order": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "total_quantity": {
+                    "type": "integer",
+                    "example": 400
+                }
+            }
+        },
+        "handler.transferSwagger": {
+            "type": "object",
+            "properties": {
+                "from_user_id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "aa0e8400-e29b-41d4-a716-446655440000"
+                },
+                "ticket_id": {
+                    "type": "string",
+                    "example": "990e8400-e29b-41d4-a716-446655440000"
+                },
+                "to_user_id": {
+                    "type": "string",
+                    "example": "bb0e8400-e29b-41d4-a716-446655440000"
+                },
+                "transferred_at": {
+                    "type": "string",
+                    "example": "2026-01-15T12:00:00Z"
+                }
+            }
+        },
+        "handler.transferTicketResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "example": "Ingresso transferido com sucesso!"
+                },
+                "transfer": {
+                    "$ref": "#/definitions/handler.transferSwagger"
+                }
+            }
+        },
+        "handler.updateNameRequest": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "example": "Novo Nome"
+                }
+            }
+        },
+        "handler.updateProfileResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "example": "Perfil atualizado com sucesso."
+                },
+                "user": {
+                    "$ref": "#/definitions/handler.userResponseSwagger"
+                }
+            }
+        },
+        "handler.uploadResponse": {
+            "type": "object",
+            "properties": {
+                "url": {
+                    "type": "string",
+                    "example": "https://storage.example.com/uploads/image-abc123.jpg"
+                }
+            }
+        },
+        "handler.userResponseSwagger": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-01-15T10:30:00Z"
+                },
+                "email": {
+                    "type": "string",
+                    "example": "joao@email.com"
+                },
+                "email_verified": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "João Silva"
+                },
+                "phone_number": {
+                    "type": "string",
+                    "example": "+5511999999999"
+                },
+                "phone_verified": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "role": {
+                    "type": "string",
+                    "example": "BUYER"
+                }
+            }
+        },
+        "handler.validateTicketResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "example": "Ingresso validado com sucesso!"
+                },
+                "ticket": {
+                    "$ref": "#/definitions/handler.ticketSwagger"
+                },
+                "valid": {
+                    "type": "boolean",
+                    "example": true
+                }
+            }
+        },
+        "handler.verificationStatusResponse": {
+            "type": "object",
+            "properties": {
+                "email_verified": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "phone_number": {
+                    "type": "string",
+                    "example": "+5511999999999"
+                },
+                "phone_verified": {
+                    "type": "boolean",
+                    "example": false
+                }
+            }
+        },
+        "handler.verifyPhoneRequest": {
+            "type": "object",
+            "required": [
+                "code"
+            ],
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "example": "123456"
+                }
+            }
+        },
+        "handler.waitlistCountResponse": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer",
+                    "example": 42
+                }
+            }
+        },
+        "handler.waitlistPositionResponse": {
+            "type": "object",
+            "properties": {
+                "position": {
+                    "type": "integer",
+                    "example": 5
+                }
+            }
+        },
+        "handler.webhookResponse": {
+            "type": "object",
+            "properties": {
+                "status": {
+                    "type": "string",
+                    "example": "ok"
+                }
+            }
+        },
+        "order.CreateOrderRequest": {
+            "type": "object",
+            "required": [
+                "event_id",
+                "quantity",
+                "ticket_type_id"
+            ],
+            "properties": {
+                "event_id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "quantity": {
+                    "type": "integer",
+                    "maximum": 4,
+                    "minimum": 1,
+                    "example": 2
+                },
+                "ticket_type_id": {
+                    "type": "string",
+                    "example": "660e8400-e29b-41d4-a716-446655440000"
+                }
+            }
+        },
+        "tickettype.CreateTicketTypeRequest": {
+            "type": "object",
+            "required": [
+                "name",
+                "price",
+                "total_quantity"
+            ],
+            "properties": {
+                "description": {
+                    "type": "string",
+                    "example": "Área VIP com vista privilegiada"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Camarote"
+                },
+                "price": {
+                    "type": "number",
+                    "minimum": 0,
+                    "example": 250
+                },
+                "sort_order": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "total_quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "example": 50
+                }
+            }
+        },
+        "tickettype.UpdateTicketTypeRequest": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string",
+                    "example": "Área VIP atualizada"
+                },
+                "is_active": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Camarote Premium"
+                },
+                "price": {
+                    "type": "number",
+                    "example": 300
+                },
+                "sort_order": {
+                    "type": "integer",
+                    "example": 2
+                }
+            }
+        },
+        "transfer.TransferRequest": {
+            "type": "object",
+            "required": [
+                "cpf"
+            ],
+            "properties": {
+                "cpf": {
+                    "type": "string",
+                    "example": "12345678909"
                 }
             }
         }

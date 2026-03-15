@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import Button from '@/components/ui/Button';
 import type { Event } from '@/lib/api-client';
 
@@ -77,7 +78,16 @@ export default function EventCard({ event, index = 0 }: { event: Event; index?: 
     <Link href={`/events/${event.id}`}>
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md dark:shadow-gray-950/40 overflow-hidden hover:shadow-lg dark:hover:shadow-gray-900/60 transition-shadow cursor-pointer border border-transparent dark:border-gray-700/50">
         {event.image_url ? (
-          <img src={event.image_url} alt={event.name} className="h-48 w-full object-cover" />
+          <div className="relative h-48 w-full">
+            <Image
+              src={event.image_url}
+              alt={event.name}
+              fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 300px"
+              className="object-cover"
+              loading="lazy"
+            />
+          </div>
         ) : (
           <div className={`h-48 bg-gradient-to-br ${gradient}`} />
         )}

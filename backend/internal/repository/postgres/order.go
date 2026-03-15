@@ -133,13 +133,17 @@ func (r *OrderRepository) UpdateStatusAtomic(ctx context.Context, id, expectedSt
 
 func (r *OrderRepository) UpdatePaymentInfo(ctx context.Context, id, mercadopagoID, paymentMethod string) error {
 	_, err := r.pool.Exec(ctx,
-		"UPDATE orders SET mercadopago_id = $2, payment_method = $3, updated_at = NOW() WHERE id = $1",
+		`UPDATE orders SET
+			mercadopago_id = CASE WHEN $2 = '' THEN mercadopago_id ELSE $2 END,
+			payment_method = CASE WHEN $3 = '' THEN payment_method ELSE $3 END,
+			updated_at = NOW()
+		WHERE id = $1`,
 		id, mercadopagoID, paymentMethod,
 	)
 	return err
 }
 
-func (r *OrderRepository) ListStaleProcessing(ctx context.Context, maxChecks int) ([]*order.Order, error) {
+func (r *OrderRepository) ListStaleProcessing(ctx context.Context) ([]*order.Order, error) {
 	query := `
 		SELECT o.id, o.user_id, o.event_id, o.ticket_type_id, o.quantity, o.amount, o.currency, o.status,
 			o.mercadopago_id, o.payment_method, o.buyer_ip, o.buyer_user_agent,
@@ -152,11 +156,11 @@ func (r *OrderRepository) ListStaleProcessing(ctx context.Context, maxChecks int
 		LEFT JOIN events e ON o.event_id = e.id
 		WHERE o.status = 'PROCESSING'
 			AND o.created_at < NOW() - INTERVAL '1 minute'
-			AND COALESCE(o.payment_check_count, 0) < $1
+			AND o.created_at > NOW() - INTERVAL '24 hours'
 		ORDER BY o.created_at ASC
 		LIMIT 50`
 
-	rows, err := r.pool.Query(ctx, query, maxChecks)
+	rows, err := r.pool.Query(ctx, query)
 	if err != nil {
 		return nil, err
 	}
@@ -224,4 +228,15 @@ func (r *OrderRepository) UpdatePaymentCheckInfo(ctx context.Context, id string)
 		id,
 	)
 	return err
+}
+
+func (r *OrderRepository) ExpireOldProcessing(ctx context.Context) (int64, error) {
+	result, err := r.pool.Exec(ctx,
+		`UPDATE orders SET status = 'CANCELLED'::order_status, updated_at = NOW()
+		WHERE status = 'PROCESSING' AND created_at < NOW() - INTERVAL '24 hours'`,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

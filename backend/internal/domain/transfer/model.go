@@ -11,5 +11,5 @@ type Transfer struct {
 }
 
 type TransferRequest struct {
-	CPF string `json:"cpf" binding:"required"`
+	CPF string `json:"cpf" binding:"required" example:"12345678909"`
 }

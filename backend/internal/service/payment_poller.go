@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/ticketify/ticketify-api/internal/domain/order"
@@ -18,7 +19,6 @@ type PaymentPoller struct {
 	orderService *OrderService
 	userRepo     user.Repository
 	fraudScorer  *fraud.AuthScorer
-	maxChecks    int
 	interval     time.Duration
 }
 
@@ -28,7 +28,6 @@ func NewPaymentPoller(
 	orderService *OrderService,
 	userRepo user.Repository,
 	fraudScorer *fraud.AuthScorer,
-	maxChecks int,
 	interval time.Duration,
 ) *PaymentPoller {
 	return &PaymentPoller{
@@ -37,7 +36,6 @@ func NewPaymentPoller(
 		orderService: orderService,
 		userRepo:     userRepo,
 		fraudScorer:  fraudScorer,
-		maxChecks:    maxChecks,
 		interval:     interval,
 	}
 }
@@ -61,14 +59,20 @@ func (p *PaymentPoller) Start(ctx context.Context) {
 
 func (p *PaymentPoller) poll(ctx context.Context) {
 	// Poll PROCESSING orders for payment confirmation
-	orders, err := p.orderRepo.ListStaleProcessing(ctx, p.maxChecks)
+	orders, err := p.orderRepo.ListStaleProcessing(ctx)
 	if err != nil {
 		slog.Error("Payment poller: erro ao listar pedidos processing", "error", err)
 	} else {
+		if len(orders) > 0 {
+			slog.Info("Payment poller: pedidos PROCESSING encontrados", "count", len(orders))
+		}
 		for _, o := range orders {
 			p.checkOrder(ctx, o)
 		}
 	}
+
+	// Auto-expire PROCESSING orders older than 24 hours
+	p.expireOldOrders(ctx)
 
 	// Poll CONFIRMED orders to detect refunds/chargebacks
 	confirmed, err := p.orderRepo.ListConfirmedWithPayment(ctx, 50)
@@ -88,22 +92,85 @@ func (p *PaymentPoller) checkOrder(ctx context.Context, o *order.Order) {
 	var info *payment.PaymentInfo
 	var err error
 
+	pmVal := ""
+	if o.PaymentMethod != nil {
+		pmVal = *o.PaymentMethod
+	}
+	slog.Info("Payment poller: verificando pedido",
+		"order_id", o.ID[:8],
+		"has_mp_id", o.MercadoPagoID != nil && *o.MercadoPagoID != "",
+		"payment_method", pmVal,
+	)
+
 	if o.MercadoPagoID != nil && *o.MercadoPagoID != "" {
 		info, err = p.mpClient.GetPayment(ctx, *o.MercadoPagoID)
 	} else {
-		// No MP payment ID — search by external_reference (order ID)
+		// Try searching by individual order ID first
 		info, err = p.mpClient.SearchPaymentByReference(ctx, o.ID)
+		slog.Info("Payment poller: busca por order ID",
+			"order_id", o.ID[:8],
+			"found", err == nil && info != nil,
+		)
+
+		// If not found and order has a bundle ref (stored in payment_method),
+		// search by the full bundle external reference
+		if err != nil && o.PaymentMethod != nil && *o.PaymentMethod != "" && strings.Contains(*o.PaymentMethod, "|") {
+			slog.Info("Payment poller: tentando busca por bundle ref (exact)",
+				"order_id", o.ID[:8],
+				"bundle_ref", *o.PaymentMethod,
+			)
+			info, err = p.mpClient.SearchPaymentByReference(ctx, *o.PaymentMethod)
+		}
+
+		// Last resort: search recent payments containing our order ID as substring
+		// Handles cases where bundle ref wasn't stored or pipe chars break exact search
+		if err != nil {
+			slog.Info("Payment poller: tentando busca em pagamentos recentes",
+				"order_id", o.ID[:8],
+			)
+			info, err = p.mpClient.SearchRecentPaymentsContaining(ctx, o.ID)
+			if err == nil && info != nil {
+				slog.Info("Payment poller: encontrado via busca recente",
+					"order_id", o.ID[:8],
+					"payment_id", info.ID,
+					"status", info.Status,
+					"ext_ref", info.ExternalReference,
+				)
+			}
+		}
+
 		if err == nil && info != nil {
+			slog.Info("Payment poller: pagamento encontrado",
+				"order_id", o.ID[:8],
+				"payment_id", info.ID,
+				"status", info.Status,
+				"ext_ref", info.ExternalReference,
+			)
 			// Store the discovered payment ID for future lookups
 			mpID := fmt.Sprintf("%d", info.ID)
 			if err := p.orderRepo.UpdatePaymentInfo(ctx, o.ID, mpID, ""); err != nil {
 				slog.Error("Payment poller: erro ao salvar payment ID", "order_id", o.ID[:8], "error", err)
 			}
+			// Store payment ID on sibling orders in the bundle
+			// Use ExternalReference from MercadoPago (more reliable than local payment_method)
+			extRef := info.ExternalReference
+			if strings.Contains(extRef, "|") {
+				for _, siblingID := range strings.Split(extRef, "|") {
+					if siblingID != o.ID {
+						p.orderRepo.UpdatePaymentInfo(ctx, siblingID, mpID, "")
+					}
+				}
+			}
 		}
 	}
 
 	if err != nil {
-		slog.Error("Payment poller: erro ao consultar pagamento", "order_id", o.ID[:8], "error", err)
+		// "no recent payment" is expected for orders where the user hasn't paid yet
+		if strings.Contains(err.Error(), "nenhum pagamento recente") {
+			slog.Debug("Payment poller: aguardando pagamento", "order_id", o.ID[:8])
+		} else {
+			slog.Error("Payment poller: erro ao consultar pagamento", "order_id", o.ID[:8], "error", err)
+		}
 		return
 	}
 
@@ -187,6 +254,15 @@ func (p *PaymentPoller) checkConfirmedOrder(ctx context.Context, o *order.Order)
 			}
 			slog.Warn("Payment poller: pedido confirmado chargeback", "order_id", o.ID[:8])
 		}
+	}
+}
+
+func (p *PaymentPoller) expireOldOrders(ctx context.Context) {
+	count, err := p.orderRepo.ExpireOldProcessing(ctx)
+	if err != nil {
+		slog.Error("Payment poller: erro ao expirar pedidos antigos", "error", err)
+	} else if count > 0 {
+		slog.Info("Payment poller: pedidos expirados", "count", count)
 	}
 }
 

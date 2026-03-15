@@ -27,6 +27,9 @@ type Config struct {
 	AWSS3Region               string
 	AWSS3Endpoint             string
 	TurnstileSecretKey        string
+	TwilioAccountSID          string
+	TwilioAuthToken           string
+	TwilioPhoneNumber         string
 }
 
 func Load() (*Config, error) {
@@ -51,6 +54,9 @@ func Load() (*Config, error) {
 		AWSS3Region:               getEnv("AWS_S3_REGION", "us-east-1"),
 		AWSS3Endpoint:             os.Getenv("AWS_S3_ENDPOINT"),
 		TurnstileSecretKey:        os.Getenv("TURNSTILE_SECRET_KEY"),
+		TwilioAccountSID:          os.Getenv("TWILIO_ACCOUNT_SID"),
+		TwilioAuthToken:           os.Getenv("TWILIO_AUTH_TOKEN"),
+		TwilioPhoneNumber:         os.Getenv("TWILIO_PHONE_NUMBER"),
 	}
 
 	if cfg.DatabaseURL == "" {

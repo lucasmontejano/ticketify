@@ -312,6 +312,257 @@ VALUES
    'FLAPAM2026-002', false, 'a0000000-0000-0000-0000-000000000003', NOW())
 ON CONFLICT (id) DO NOTHING;
 
+-- ============================================================
+-- HIGH-RISK USERS (2): suspicious accounts for alert testing
+-- ============================================================
+INSERT INTO users (id, email, name, password_hash, cpf, role, email_verified, trust_score, fraud_flags, is_blocked, block_reason, last_login_ip, created_at, updated_at)
+VALUES
+  ('a0000000-0000-0000-0000-000000000004',
+   'suspeito1@tempmail.com', 'Carlos Fraudador',
+   '$2a$12$cfeAcj3kajJThCGlJX/fU.5cz39lO1ituBL8OhxCAuxovvoZV9lI6',
+   '12345678909', 'BUYER', false, 8.50, 7, true,
+   'Múltiplas tentativas de compra com cartões diferentes e alto score de fraude',
+   '185.220.101.42', NOW() - INTERVAL '2 days', NOW() - INTERVAL '1 hour'),
+
+  ('a0000000-0000-0000-0000-000000000005',
+   'golpista@guerrillamail.com', 'Roberto Chargebacker',
+   '$2a$12$cfeAcj3kajJThCGlJX/fU.5cz39lO1ituBL8OhxCAuxovvoZV9lI6',
+   '98765432100', 'BUYER', false, 12.00, 5, true,
+   'Chargebacks recorrentes e padrão de abuso de estorno',
+   '91.132.147.168', NOW() - INTERVAL '5 days', NOW() - INTERVAL '3 hours')
+ON CONFLICT (id) DO UPDATE SET
+  trust_score = EXCLUDED.trust_score,
+  fraud_flags = EXCLUDED.fraud_flags,
+  is_blocked = EXCLUDED.is_blocked,
+  block_reason = EXCLUDED.block_reason;
+
+-- ============================================================
+-- FRAUDULENT ORDERS: rejected, chargebacks, refunds
+-- ============================================================
+INSERT INTO orders (id, user_id, event_id, ticket_type_id, quantity, amount, currency, status, buyer_ip, buyer_fingerprint, fraud_score, fraud_checks, is_high_risk, created_at, updated_at)
+VALUES
+  -- Rejected: bulk buy attempt by fraudster
+  ('d0000000-0000-0000-0000-000000000010',
+   'a0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000011',
+   4, 2200.00, 'BRL', 'REJECTED', '185.220.101.42', 'fp_malicious_001',
+   92.0, '{"checks": ["bulk_buy", "low_trust", "velocity_exceeded", "new_account"], "details": "4 VIP tickets, trust_score=8.5, 6 orders from same IP in 1h"}',
+   true, NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days'),
+
+  -- Rejected: stolen card attempt
+  ('d0000000-0000-0000-0000-000000000011',
+   'a0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000009', 'b0000000-0000-0000-0000-000000000018',
+   4, 2720.00, 'BRL', 'REJECTED', '185.220.101.42', 'fp_malicious_001',
+   88.0, '{"checks": ["low_trust", "multiple_events_same_ip", "velocity_exceeded"], "details": "Lounge tickets, repeat offender IP"}',
+   true, NOW() - INTERVAL '2 days' + INTERVAL '5 minutes', NOW() - INTERVAL '2 days' + INTERVAL '5 minutes'),
+
+  -- Chargeback: chargebacker bought and disputed
+  ('d0000000-0000-0000-0000-000000000012',
+   'a0000000-0000-0000-0000-000000000005', 'e0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000002',
+   2, 360.00, 'BRL', 'CHARGEBACK', '91.132.147.168', 'fp_malicious_002',
+   45.0, '{"checks": ["medium_trust"], "details": "Passed initial check, disputed after event"}',
+   false, NOW() - INTERVAL '10 days', NOW() - INTERVAL '3 days'),
+
+  -- Chargeback: another disputed order
+  ('d0000000-0000-0000-0000-000000000013',
+   'a0000000-0000-0000-0000-000000000005', 'e0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001',
+   4, 1000.00, 'BRL', 'CHARGEBACK', '91.132.147.168', 'fp_malicious_002',
+   52.0, '{"checks": ["bulk_buy", "repeat_chargebacker"], "details": "Second chargeback from same user"}',
+   true, NOW() - INTERVAL '8 days', NOW() - INTERVAL '2 days'),
+
+  -- Refund: legitimate buyer requested refund
+  ('d0000000-0000-0000-0000-000000000014',
+   'a0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000004', 'b0000000-0000-0000-0000-000000000004',
+   2, 190.00, 'BRL', 'REFUNDED', '127.0.0.1', 'fp_legit_001',
+   5.0, '{"checks": [], "details": "Clean purchase, refund requested by buyer"}',
+   false, NOW() - INTERVAL '7 days', NOW() - INTERVAL '4 days'),
+
+  -- Refund: chargebacker got refunded before chargeback pattern was detected
+  ('d0000000-0000-0000-0000-000000000015',
+   'a0000000-0000-0000-0000-000000000005', 'e0000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-000000000003',
+   2, 240.00, 'BRL', 'REFUNDED', '91.132.147.168', 'fp_malicious_002',
+   38.0, '{"checks": ["medium_trust"], "details": "Refund processed before pattern detected"}',
+   false, NOW() - INTERVAL '12 days', NOW() - INTERVAL '9 days'),
+
+  -- Rejected: fraudster using different IP
+  ('d0000000-0000-0000-0000-000000000016',
+   'a0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000005', 'b0000000-0000-0000-0000-000000000016',
+   4, 2600.00, 'BRL', 'REJECTED', '103.75.190.11', 'fp_malicious_001',
+   85.0, '{"checks": ["low_trust", "blocked_fingerprint", "bulk_buy"], "details": "Same fingerprint as blocked user, different IP (VPN)"}',
+   true, NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day')
+ON CONFLICT (id) DO NOTHING;
+
+-- ============================================================
+-- FRAUD LOGS: detailed fraud detection history
+-- ============================================================
+INSERT INTO fraud_logs (id, order_id, user_id, risk_level, score, reason, details, blocked, created_at)
+VALUES
+  -- Registration fraud: mass registration from TOR IP
+  ('f0000000-0000-0000-0000-000000000001',
+   NULL, 'a0000000-0000-0000-0000-000000000004',
+   'CRITICAL', 80.0,
+   'Múltiplos registros do mesmo IP em 1 hora',
+   '{"ip": "185.220.101.42", "email": "suspeito1@tempmail.com", "action": "register", "registrations_from_ip": 6, "is_disposable_email": true}',
+   true, NOW() - INTERVAL '2 days'),
+
+  -- Registration fraud: disposable email
+  ('f0000000-0000-0000-0000-000000000002',
+   NULL, 'a0000000-0000-0000-0000-000000000005',
+   'HIGH', 65.0,
+   'E-mail descartável e IP suspeito',
+   '{"ip": "91.132.147.168", "email": "golpista@guerrillamail.com", "action": "register", "is_disposable_email": true, "registrations_from_ip": 2}',
+   false, NOW() - INTERVAL '12 days'),
+
+  -- Login fraud: credential stuffing
+  ('f0000000-0000-0000-0000-000000000003',
+   NULL, 'a0000000-0000-0000-0000-000000000004',
+   'CRITICAL', 90.0,
+   'Tentativas excessivas de login — possível credential stuffing',
+   '{"ip": "185.220.101.42", "action": "login", "failed_attempts": 23, "time_window": "1h", "targeted_emails": ["admin@ticketify.com.br", "organizador@email.com", "comprador@email.com"]}',
+   true, NOW() - INTERVAL '2 days' + INTERVAL '30 minutes'),
+
+  -- Purchase fraud: bulk buy rejected
+  ('f0000000-0000-0000-0000-000000000004',
+   'd0000000-0000-0000-0000-000000000010', 'a0000000-0000-0000-0000-000000000004',
+   'CRITICAL', 92.0,
+   'Compra em massa com baixo trust score e velocidade excessiva',
+   '{"ip": "185.220.101.42", "action": "purchase", "event_id": "e0000000-0000-0000-0000-000000000001", "quantity": 4, "amount": 2200.00, "trust_score": 8.5, "orders_from_ip_1h": 6, "fingerprint": "fp_malicious_001"}',
+   true, NOW() - INTERVAL '2 days'),
+
+  -- Purchase fraud: repeat attempt
+  ('f0000000-0000-0000-0000-000000000005',
+   'd0000000-0000-0000-0000-000000000011', 'a0000000-0000-0000-0000-000000000004',
+   'CRITICAL', 88.0,
+   'Tentativa repetida de compra após rejeição',
+   '{"ip": "185.220.101.42", "action": "purchase", "event_id": "e0000000-0000-0000-0000-000000000009", "quantity": 4, "amount": 2720.00, "trust_score": 8.5, "previous_rejections": 1, "fingerprint": "fp_malicious_001"}',
+   true, NOW() - INTERVAL '2 days' + INTERVAL '5 minutes'),
+
+  -- Chargeback log
+  ('f0000000-0000-0000-0000-000000000006',
+   'd0000000-0000-0000-0000-000000000012', 'a0000000-0000-0000-0000-000000000005',
+   'CRITICAL', 95.0,
+   'Chargeback recebido — compra disputada pelo portador do cartão',
+   '{"ip": "91.132.147.168", "action": "chargeback", "event_id": "e0000000-0000-0000-0000-000000000002", "amount": 360.00, "original_order_date": "10 dias atrás", "dispute_reason": "Compra não reconhecida"}',
+   false, NOW() - INTERVAL '3 days'),
+
+  -- Second chargeback
+  ('f0000000-0000-0000-0000-000000000007',
+   'd0000000-0000-0000-0000-000000000013', 'a0000000-0000-0000-0000-000000000005',
+   'CRITICAL', 98.0,
+   'Segundo chargeback do mesmo usuário — padrão de abuso confirmado',
+   '{"ip": "91.132.147.168", "action": "chargeback", "event_id": "e0000000-0000-0000-0000-000000000001", "amount": 1000.00, "total_chargebacks": 2, "total_chargeback_amount": 1360.00, "user_blocked": true}',
+   true, NOW() - INTERVAL '2 days'),
+
+  -- Refund log (legitimate)
+  ('f0000000-0000-0000-0000-000000000008',
+   'd0000000-0000-0000-0000-000000000014', 'a0000000-0000-0000-0000-000000000003',
+   'LOW', 5.0,
+   'Reembolso solicitado pelo comprador — motivo legítimo',
+   '{"ip": "127.0.0.1", "action": "refund", "event_id": "e0000000-0000-0000-0000-000000000004", "amount": 190.00, "reason": "Conflito de agenda", "fingerprint": "fp_legit_001"}',
+   false, NOW() - INTERVAL '4 days'),
+
+  -- Refund log (before pattern detected)
+  ('f0000000-0000-0000-0000-000000000009',
+   'd0000000-0000-0000-0000-000000000015', 'a0000000-0000-0000-0000-000000000005',
+   'MEDIUM', 38.0,
+   'Reembolso processado — padrão suspeito identificado posteriormente',
+   '{"ip": "91.132.147.168", "action": "refund", "event_id": "e0000000-0000-0000-0000-000000000003", "amount": 240.00, "fingerprint": "fp_malicious_002"}',
+   false, NOW() - INTERVAL '9 days'),
+
+  -- VPN detection
+  ('f0000000-0000-0000-0000-000000000010',
+   'd0000000-0000-0000-0000-000000000016', 'a0000000-0000-0000-0000-000000000004',
+   'CRITICAL', 85.0,
+   'Fingerprint vinculado a usuário bloqueado — tentativa via VPN',
+   '{"ip": "103.75.190.11", "action": "purchase", "event_id": "e0000000-0000-0000-0000-000000000005", "quantity": 4, "amount": 2600.00, "fingerprint": "fp_malicious_001", "fingerprint_linked_to_blocked_user": true, "original_ip": "185.220.101.42"}',
+   true, NOW() - INTERVAL '1 day'),
+
+  -- Velocity alert
+  ('f0000000-0000-0000-0000-000000000011',
+   NULL, 'a0000000-0000-0000-0000-000000000004',
+   'HIGH', 60.0,
+   'Velocidade anormal de pedidos detectada',
+   '{"ip": "185.220.101.42", "action": "velocity_check", "orders_in_1h": 6, "events_targeted": 3, "fingerprint": "fp_malicious_001"}',
+   false, NOW() - INTERVAL '2 days' + INTERVAL '10 minutes'),
+
+  -- Device fingerprint fraud
+  ('f0000000-0000-0000-0000-000000000012',
+   NULL, NULL,
+   'HIGH', 60.0,
+   'Múltiplas contas criadas a partir do mesmo dispositivo',
+   '{"action": "device_check", "fingerprint": "fp_malicious_001", "accounts_from_fingerprint": 4, "ips_used": ["185.220.101.42", "103.75.190.11"]}',
+   false, NOW() - INTERVAL '1 day' + INTERVAL '30 minutes')
+ON CONFLICT (id) DO NOTHING;
+
+-- ============================================================
+-- ALERTS: fraud-triggered alerts for admin dashboard
+-- ============================================================
+INSERT INTO alerts (id, type, severity, title, message, metadata, acknowledged, created_at)
+VALUES
+  -- Critical: high fraud score on bulk buy
+  ('aa000000-0000-0000-0000-000000000001',
+   'FRAUD_SCORE', 'CRITICAL',
+   'Score de fraude crítico: Carlos Fraudador (92.0)',
+   'Compra de 4 ingressos VIP para Rock in Ticketify 2026 bloqueada automaticamente. Trust score do usuário: 8.5. IP 185.220.101.42 com 6 pedidos na última hora. E-mail de domínio descartável (tempmail.com).',
+   '{"user_id": "a0000000-0000-0000-0000-000000000004", "order_id": "d0000000-0000-0000-0000-000000000010", "score": 92.0, "user_email": "suspeito1@tempmail.com", "ip": "185.220.101.42"}',
+   false, NOW() - INTERVAL '2 days'),
+
+  -- Critical: chargeback alert
+  ('aa000000-0000-0000-0000-000000000002',
+   'CHARGEBACK', 'CRITICAL',
+   'Chargeback recebido: Pedido #d0..0012 (R$ 360,00)',
+   'Roberto Chargebacker (golpista@guerrillamail.com) disputou compra de 2 ingressos Plateia para O Fantasma da Ópera. Banco emissor abriu contestação. Valor: R$ 360,00.',
+   '{"user_id": "a0000000-0000-0000-0000-000000000005", "order_id": "d0000000-0000-0000-0000-000000000012", "amount": 360.00, "user_email": "golpista@guerrillamail.com"}',
+   false, NOW() - INTERVAL '3 days'),
+
+  -- Critical: second chargeback — pattern
+  ('aa000000-0000-0000-0000-000000000003',
+   'CHARGEBACK', 'CRITICAL',
+   'Segundo chargeback: Roberto Chargebacker — padrão de abuso',
+   'Segundo chargeback do mesmo usuário em 7 dias. Total contestado: R$ 1.360,00. Usuário bloqueado automaticamente. Recomendação: reportar ao MercadoPago como fraude recorrente.',
+   '{"user_id": "a0000000-0000-0000-0000-000000000005", "order_id": "d0000000-0000-0000-0000-000000000013", "amount": 1000.00, "total_chargebacks": 2, "total_amount": 1360.00, "user_blocked": true}',
+   false, NOW() - INTERVAL '2 days'),
+
+  -- Warning: credential stuffing detected
+  ('aa000000-0000-0000-0000-000000000004',
+   'FRAUD_SCORE', 'WARNING',
+   'Possível credential stuffing detectado',
+   '23 tentativas de login falhadas do IP 185.220.101.42 na última hora, mirando múltiplas contas. IP bloqueado temporariamente.',
+   '{"ip": "185.220.101.42", "failed_attempts": 23, "targeted_accounts": 3, "action": "ip_blocked"}',
+   false, NOW() - INTERVAL '2 days' + INTERVAL '30 minutes'),
+
+  -- Warning: mass registration
+  ('aa000000-0000-0000-0000-000000000005',
+   'MASS_REGISTRATION', 'WARNING',
+   'Registro em massa detectado: 6 contas do mesmo IP',
+   '6 registros do IP 185.220.101.42 na última hora. Possível criação automatizada de contas. E-mails utilizam domínios descartáveis.',
+   '{"ip": "185.220.101.42", "registrations": 6, "disposable_emails": true}',
+   false, NOW() - INTERVAL '2 days'),
+
+  -- Warning: order velocity
+  ('aa000000-0000-0000-0000-000000000006',
+   'ORDER_VELOCITY', 'WARNING',
+   'Velocidade anormal de pedidos: IP 185.220.101.42',
+   '6 pedidos de compra do mesmo IP em menos de 1 hora, mirando 3 eventos diferentes com quantidades máximas. Padrão típico de scalping ou fraude automatizada.',
+   '{"ip": "185.220.101.42", "orders_1h": 6, "events_targeted": 3, "total_amount": 7520.00}',
+   false, NOW() - INTERVAL '2 days' + INTERVAL '10 minutes'),
+
+  -- Critical: VPN evasion attempt
+  ('aa000000-0000-0000-0000-000000000007',
+   'FRAUD_SCORE', 'CRITICAL',
+   'Usuário bloqueado tentou comprar via VPN',
+   'Carlos Fraudador (bloqueado) tentou realizar compra usando IP diferente (103.75.190.11) mas foi identificado pelo device fingerprint (fp_malicious_001). Pedido bloqueado automaticamente.',
+   '{"user_id": "a0000000-0000-0000-0000-000000000004", "order_id": "d0000000-0000-0000-0000-000000000016", "original_ip": "185.220.101.42", "vpn_ip": "103.75.190.11", "fingerprint": "fp_malicious_001"}',
+   false, NOW() - INTERVAL '1 day'),
+
+  -- Info: legitimate refund (acknowledged)
+  ('aa000000-0000-0000-0000-000000000008',
+   'FRAUD_SCORE', 'INFO',
+   'Reembolso processado: Pedido #d0..0014 (R$ 190,00)',
+   'Reembolso de R$ 190,00 processado para João Comprador. Motivo: conflito de agenda. Nenhuma irregularidade detectada.',
+   '{"user_id": "a0000000-0000-0000-0000-000000000003", "order_id": "d0000000-0000-0000-0000-000000000014", "amount": 190.00}',
+   true, NOW() - INTERVAL '4 days')
+ON CONFLICT (id) DO NOTHING;
+
 COMMIT;
 
 SQL
@@ -321,16 +572,24 @@ if [ $? -eq 0 ]; then
   info "Database seeded successfully!"
   echo ""
   info "Users:"
-  echo "  Admin:       admin@ticketify.com.br / Senha123"
-  echo "  Organizador: organizador@email.com  / Senha123"
-  echo "  Comprador:   comprador@email.com    / Senha123"
+  echo "  Admin:        admin@ticketify.com.br     / Senha123"
+  echo "  Organizador:  organizador@email.com      / Senha123"
+  echo "  Comprador:    comprador@email.com        / Senha123"
+  echo "  Fraudador:    suspeito1@tempmail.com     / Senha123  (BLOCKED, trust=8.5)"
+  echo "  Chargebacker: golpista@guerrillamail.com / Senha123  (BLOCKED, trust=12.0)"
   echo ""
   info "Data created:"
-  echo "  3 users (admin, organizer, buyer)"
+  echo "  5 users (admin, organizer, buyer, 2 high-risk blocked)"
   echo "  10 events (SHOW, TEATRO, ESPORTES, FESTAS, CONFERENCIA, GASTRONOMIA, STAND_UP, EXPOSICAO, FESTIVAL, WORKSHOP)"
   echo "  18 ticket types (multiple per event)"
-  echo "  3 orders (buyer, CONFIRMED status)"
-  echo "  6 tickets (2 per order)"
+  echo "  10 orders:"
+  echo "     3 CONFIRMED (legitimate buyer)"
+  echo "     3 REJECTED (fraud detected)"
+  echo "     2 CHARGEBACK (disputed payments)"
+  echo "     2 REFUNDED (1 legitimate, 1 suspicious)"
+  echo "  6 tickets (2 per confirmed order)"
+  echo "  12 fraud logs (registrations, purchases, chargebacks, velocity, device fingerprint)"
+  echo "  8 alerts (4 CRITICAL, 3 WARNING, 1 INFO acknowledged)"
   echo ""
   info "All events have banner images (picsum.photos) and detailed descriptions."
 else

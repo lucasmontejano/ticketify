@@ -9,6 +9,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+type blockUserRequest struct {
+	Reason string `json:"reason" example:"Fraude detectada"`
+}
+
 type AdminHandler struct {
 	pool *pgxpool.Pool
 }
@@ -37,7 +41,7 @@ func parsePagination(c *gin.Context) (page, perPage, offset int) {
 // @Produce      json
 // @Param        page query int false "Página" default(1)
 // @Param        per_page query int false "Itens por página" default(20)
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.listUsersResponse
 // @Router       /admin/users [get]
 func (h *AdminHandler) ListUsers(c *gin.Context) {
 	page, perPage, offset := parsePagination(c)
@@ -46,7 +50,7 @@ func (h *AdminHandler) ListUsers(c *gin.Context) {
 	h.pool.QueryRow(c.Request.Context(), "SELECT COUNT(*) FROM users").Scan(&total)
 
 	query := `
-		SELECT id, name, email, role, trust_score, is_blocked, fraud_flags, created_at
+		SELECT id::text, name, email, role::text, trust_score, is_blocked, fraud_flags, created_at
 		FROM users ORDER BY created_at DESC LIMIT $1 OFFSET $2`
 
 	rows, err := h.pool.Query(c.Request.Context(), query, perPage, offset)
@@ -82,7 +86,7 @@ func (h *AdminHandler) ListUsers(c *gin.Context) {
 // @Security     BearerAuth
 // @Produce      json
 // @Param        id path string true "ID do usuário"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.getUserResponse
 // @Router       /admin/users/{id} [get]
 func (h *AdminHandler) GetUser(c *gin.Context) {
 	id := c.Param("id")
@@ -94,7 +98,7 @@ func (h *AdminHandler) GetUser(c *gin.Context) {
 	var createdAt, updatedAt interface{}
 
 	err := h.pool.QueryRow(c.Request.Context(),
-		`SELECT name, email, role, trust_score, is_blocked, fraud_flags, created_at, updated_at
+		`SELECT name, email, role::text, trust_score, is_blocked, fraud_flags, created_at, updated_at
 		 FROM users WHERE id = $1`, id,
 	).Scan(&name, &email, &role, &trustScore, &isBlocked, &fraudFlags, &createdAt, &updatedAt)
 	if err != nil {
@@ -118,8 +122,8 @@ func (h *AdminHandler) GetUser(c *gin.Context) {
 // @Accept       json
 // @Produce      json
 // @Param        id path string true "ID do usuário"
-// @Param        body body object true "Motivo" example({"reason":"Fraude detectada"})
-// @Success      200 {object} map[string]interface{}
+// @Param        body body handler.blockUserRequest true "Motivo"
+// @Success      200 {object} handler.messageResponse
 // @Router       /admin/users/{id}/block [post]
 func (h *AdminHandler) BlockUser(c *gin.Context) {
 	id := c.Param("id")
@@ -146,7 +150,7 @@ func (h *AdminHandler) BlockUser(c *gin.Context) {
 // @Security     BearerAuth
 // @Produce      json
 // @Param        id path string true "ID do usuário"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.messageResponse
 // @Router       /admin/users/{id}/unblock [post]
 func (h *AdminHandler) UnblockUser(c *gin.Context) {
 	id := c.Param("id")
@@ -170,7 +174,7 @@ func (h *AdminHandler) UnblockUser(c *gin.Context) {
 // @Param        page query int false "Página" default(1)
 // @Param        per_page query int false "Itens por página" default(20)
 // @Param        risk_level query string false "Filtrar por nível de risco (LOW, MEDIUM, HIGH, CRITICAL)"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.fraudLogsResponse
 // @Router       /admin/fraud-logs [get]
 func (h *AdminHandler) GetFraudLogs(c *gin.Context) {
 	page, perPage, offset := parsePagination(c)
@@ -178,19 +182,19 @@ func (h *AdminHandler) GetFraudLogs(c *gin.Context) {
 
 	countQuery := "SELECT COUNT(*) FROM fraud_logs WHERE 1=1"
 	query := `
-		SELECT fl.id, fl.order_id, fl.user_id, fl.risk_level, fl.score, fl.reason, fl.blocked, fl.created_at,
+		SELECT fl.id::text, fl.order_id, fl.user_id::text, fl.risk_level::text, fl.score, fl.reason, fl.blocked, fl.created_at,
 		       u.name, u.email,
-		       o.status, o.amount
+		       o.status::text, o.amount
 		FROM fraud_logs fl
 		LEFT JOIN users u ON u.id = fl.user_id
-		LEFT JOIN orders o ON o.id = fl.order_id
+		LEFT JOIN orders o ON o.id::text = fl.order_id
 		WHERE 1=1`
 	args := []interface{}{}
 	argIdx := 1
 
 	if riskLevel != "" {
-		countQuery += fmt.Sprintf(" AND risk_level = $%d::risk_level", argIdx)
-		query += fmt.Sprintf(" AND fl.risk_level = $%d::risk_level", argIdx)
+		countQuery += fmt.Sprintf(" AND risk_level::text = $%d", argIdx)
+		query += fmt.Sprintf(" AND fl.risk_level::text = $%d", argIdx)
 		args = append(args, riskLevel)
 		argIdx++
 	}
@@ -240,7 +244,7 @@ func (h *AdminHandler) GetFraudLogs(c *gin.Context) {
 // @Tags         Admin
 // @Security     BearerAuth
 // @Produce      json
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.platformStatsResponse
 // @Router       /admin/stats [get]
 func (h *AdminHandler) GetStats(c *gin.Context) {
 	var totalUsers, totalEvents, totalOrders, totalTickets int
@@ -272,7 +276,7 @@ func (h *AdminHandler) GetStats(c *gin.Context) {
 // @Param        action query string false "Ação"
 // @Param        page query int false "Página" default(1)
 // @Param        per_page query int false "Itens por página" default(20)
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.auditLogsResponse
 // @Router       /admin/audit-logs [get]
 func (h *AdminHandler) ListAuditLogs(c *gin.Context) {
 	page, perPage, offset := parsePagination(c)
@@ -281,7 +285,7 @@ func (h *AdminHandler) ListAuditLogs(c *gin.Context) {
 
 	countQuery := "SELECT COUNT(*) FROM audit_logs WHERE 1=1"
 	query := `
-		SELECT al.id, al.admin_user_id, u.name AS admin_name, al.action, al.entity_type,
+		SELECT al.id::text, al.admin_user_id::text, u.name AS admin_name, al.action, al.entity_type,
 		       al.entity_id, al.details, al.ip_address, al.created_at
 		FROM audit_logs al
 		LEFT JOIN users u ON u.id = al.admin_user_id
@@ -346,7 +350,7 @@ func (h *AdminHandler) ListAuditLogs(c *gin.Context) {
 // @Produce      json
 // @Param        page query int false "Página" default(1)
 // @Param        per_page query int false "Itens por página" default(20)
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.adminListOrdersResponse
 // @Router       /admin/orders [get]
 func (h *AdminHandler) ListOrders(c *gin.Context) {
 	page, perPage, offset := parsePagination(c)
@@ -355,7 +359,7 @@ func (h *AdminHandler) ListOrders(c *gin.Context) {
 	h.pool.QueryRow(c.Request.Context(), "SELECT COUNT(*) FROM orders").Scan(&total)
 
 	rows, err := h.pool.Query(c.Request.Context(),
-		`SELECT o.id, o.user_id, o.event_id, o.quantity, o.amount, o.status, o.fraud_score,
+		`SELECT o.id::text, o.user_id::text, o.event_id::text, o.quantity, o.amount, o.status::text, o.fraud_score,
 		        o.is_high_risk, o.created_at
 		 FROM orders o ORDER BY o.created_at DESC LIMIT $1 OFFSET $2`, perPage, offset,
 	)

@@ -22,6 +22,7 @@ import (
 	"github.com/ticketify/ticketify-api/internal/middleware"
 	"github.com/ticketify/ticketify-api/internal/payment"
 	"github.com/ticketify/ticketify-api/internal/repository/postgres"
+	"github.com/ticketify/ticketify-api/internal/sms"
 	redisRepo "github.com/ticketify/ticketify-api/internal/repository/redis"
 	"github.com/ticketify/ticketify-api/internal/service"
 )
@@ -89,6 +90,9 @@ func main() {
 	emailService := service.NewEmailService(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUsername, cfg.SMTPPassword, cfg.SMTPFrom)
 	waitlistService := service.NewWaitlistService(rdb, pool, emailService)
 
+	// Wire email service into order service for confirmation emails
+	orderService.SetEmailService(emailService, userRepo)
+
 	// Wire waitlist into order service for cancel notifications
 	orderService.SetWaitlistService(waitlistService)
 
@@ -99,7 +103,7 @@ func main() {
 	// Start payment poller
 	pollerCtx, pollerCancel := context.WithCancel(ctx)
 	defer pollerCancel()
-	poller := service.NewPaymentPoller(mpClient, orderRepo, orderService, userRepo, fraudScorer, 20, 2*time.Minute)
+	poller := service.NewPaymentPoller(mpClient, orderRepo, orderService, userRepo, fraudScorer, 30*time.Second)
 	go poller.Start(pollerCtx)
 
 	// Inicializar upload service
@@ -112,10 +116,13 @@ func main() {
 	defer retryCancel()
 	go webhookRetryService.Start(retryCtx)
 
+	// Inicializar SMS service
+	smsService := sms.NewService(cfg.TwilioAccountSID, cfg.TwilioAuthToken, cfg.TwilioPhoneNumber)
+
 	// Inicializar handlers
-	authHandler := handler.NewAuthHandler(userRepo, fraudScorer, cfg.JWTSecret, cfg.BcryptCost, rdb)
+	authHandler := handler.NewAuthHandler(userRepo, fraudScorer, cfg.JWTSecret, cfg.BcryptCost, rdb, smsService, emailService, cfg.FrontendURL)
 	eventHandler := handler.NewEventHandler(eventRepo, ticketTypeRepo, cfg.TurnstileSecretKey)
-	orderHandler := handler.NewOrderHandler(orderRepo, orderService)
+	orderHandler := handler.NewOrderHandler(orderRepo, orderService, userRepo)
 	ticketHandler := handler.NewTicketHandler(ticketRepo, transferService, pdfService, userRepo)
 	paymentHandler := handler.NewPaymentHandler(paymentService, webhookRetryService, cfg.MercadoPagoWebhookSecret)
 	adminHandler := handler.NewAdminHandler(pool)
@@ -204,11 +211,16 @@ func main() {
 			auth.POST("/2fa/validate", authHandler.Validate2FA)
 			auth.GET("/verify-email", authHandler.VerifyEmail)
 			auth.POST("/verify-email/send", middleware.AuthRequired(cfg.JWTSecret, rdb), authHandler.SendVerificationEmail)
+			auth.POST("/verify-phone/send", middleware.AuthRequired(cfg.JWTSecret, rdb), authHandler.SendPhoneVerification)
+			auth.POST("/verify-phone", middleware.AuthRequired(cfg.JWTSecret, rdb), authHandler.VerifyPhone)
 			auth.POST("/forgot-password", authHandler.ForgotPassword)
 			auth.POST("/reset-password", authHandler.ResetPassword)
 			auth.PUT("/profile", middleware.AuthRequired(cfg.JWTSecret, rdb), authHandler.UpdateProfile)
 			auth.POST("/change-password", middleware.AuthRequired(cfg.JWTSecret, rdb), authHandler.ChangePassword)
 		}
+
+		// Verification status (outside auth rate limit — polled frequently)
+		v1.GET("/auth/verification-status", middleware.AuthRequired(cfg.JWTSecret, rdb), authHandler.GetVerificationStatus)
 
 		// Events (public)
 		events := v1.Group("/events")
@@ -313,12 +325,14 @@ func main() {
 			tickets.GET("/:id/pdf", ticketHandler.DownloadPDF)
 			tickets.POST("/:id/transfer", ticketHandler.TransferTicket)
 			tickets.POST("/:id/validate", middleware.RoleRequired("ORGANIZER", "ADMIN"), ticketHandler.ValidateTicket)
+			tickets.POST("/validate-by-code", middleware.RoleRequired("ORGANIZER", "ADMIN"), ticketHandler.ValidateByCode)
 		}
 
 		// Payments
 		payments := v1.Group("/payments")
 		{
 			payments.POST("/preference/:orderId", middleware.AuthRequired(cfg.JWTSecret, rdb), paymentHandler.CreatePreference)
+			payments.POST("/bundle-preference", middleware.AuthRequired(cfg.JWTSecret, rdb), paymentHandler.CreateBundlePreference)
 			payments.POST("/webhook", paymentHandler.Webhook)
 		}
 	}

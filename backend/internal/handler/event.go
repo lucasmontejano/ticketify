@@ -70,7 +70,7 @@ func (h *EventHandler) verifyTurnstile(token string) error {
 // @Param        category query string false "Categoria"
 // @Param        city query string false "Cidade"
 // @Param        search query string false "Busca"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.listEventsResponse
 // @Router       /events [get]
 func (h *EventHandler) ListEvents(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
@@ -102,8 +102,8 @@ func (h *EventHandler) ListEvents(c *gin.Context) {
 // @Tags         Events
 // @Produce      json
 // @Param        id path string true "ID do evento"
-// @Success      200 {object} map[string]interface{}
-// @Failure      404 {object} map[string]interface{}
+// @Success      200 {object} handler.singleEventResponse
+// @Failure      404 {object} handler.errorResponse
 // @Router       /events/{id} [get]
 func (h *EventHandler) GetEvent(c *gin.Context) {
 	id := c.Param("id")
@@ -127,9 +127,9 @@ func (h *EventHandler) GetEvent(c *gin.Context) {
 // @Security     BearerAuth
 // @Accept       json
 // @Produce      json
-// @Param        body body object true "Dados do evento"
-// @Success      201 {object} map[string]interface{}
-// @Failure      400 {object} map[string]interface{}
+// @Param        body body event.CreateEventRequest true "Dados do evento"
+// @Success      201 {object} handler.singleEventResponse
+// @Failure      400 {object} handler.errorResponse
 // @Router       /events [post]
 func (h *EventHandler) CreateEvent(c *gin.Context) {
 	var req event.CreateEventRequest
@@ -246,9 +246,9 @@ func (h *EventHandler) CreateEvent(c *gin.Context) {
 // @Accept       json
 // @Produce      json
 // @Param        id path string true "ID do evento"
-// @Param        body body object true "Dados a atualizar"
-// @Success      200 {object} map[string]interface{}
-// @Failure      403 {object} map[string]interface{}
+// @Param        body body event.UpdateEventRequest true "Dados a atualizar"
+// @Success      200 {object} handler.singleEventResponse
+// @Failure      403 {object} handler.errorResponse
 // @Router       /events/{id} [put]
 func (h *EventHandler) UpdateEvent(c *gin.Context) {
 	id := c.Param("id")
@@ -332,7 +332,7 @@ func (h *EventHandler) UpdateEvent(c *gin.Context) {
 // @Security     BearerAuth
 // @Produce      json
 // @Param        id path string true "ID do evento"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.messageResponse
 // @Router       /events/{id} [delete]
 func (h *EventHandler) DeleteEvent(c *gin.Context) {
 	id := c.Param("id")
@@ -369,7 +369,7 @@ func (h *EventHandler) DeleteEvent(c *gin.Context) {
 // @Tags         Dashboard
 // @Security     BearerAuth
 // @Produce      json
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.myEventsResponse
 // @Router       /dashboard/events [get]
 func (h *EventHandler) ListMyEvents(c *gin.Context) {
 	organizerID, _ := c.Get("user_id")
@@ -390,7 +390,7 @@ func (h *EventHandler) ListMyEvents(c *gin.Context) {
 // @Tags         TicketTypes
 // @Produce      json
 // @Param        id path string true "ID do evento"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.listTicketTypesResponse
 // @Router       /events/{id}/ticket-types [get]
 func (h *EventHandler) ListTicketTypes(c *gin.Context) {
 	eventID := c.Param("id")
@@ -411,7 +411,8 @@ func (h *EventHandler) ListTicketTypes(c *gin.Context) {
 // @Accept       json
 // @Produce      json
 // @Param        id path string true "ID do evento"
-// @Success      201 {object} map[string]interface{}
+// @Param        body body tickettype.CreateTicketTypeRequest true "Dados do tipo de ingresso"
+// @Success      201 {object} handler.singleTicketTypeResponse
 // @Router       /events/{id}/ticket-types [post]
 func (h *EventHandler) CreateTicketType(c *gin.Context) {
 	eventID := c.Param("id")
@@ -465,7 +466,8 @@ func (h *EventHandler) CreateTicketType(c *gin.Context) {
 // @Produce      json
 // @Param        id path string true "ID do evento"
 // @Param        typeId path string true "ID do tipo"
-// @Success      200 {object} map[string]interface{}
+// @Param        body body tickettype.UpdateTicketTypeRequest true "Dados a atualizar"
+// @Success      200 {object} handler.singleTicketTypeResponse
 // @Router       /events/{id}/ticket-types/{typeId} [put]
 func (h *EventHandler) UpdateTicketType(c *gin.Context) {
 	eventID := c.Param("id")
@@ -529,7 +531,7 @@ func (h *EventHandler) UpdateTicketType(c *gin.Context) {
 // @Produce      json
 // @Param        id path string true "ID do evento"
 // @Param        typeId path string true "ID do tipo"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} handler.messageResponse
 // @Router       /events/{id}/ticket-types/{typeId} [delete]
 func (h *EventHandler) DeleteTicketType(c *gin.Context) {
 	eventID := c.Param("id")
