@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { View, Text, FlatList, Pressable, RefreshControl, TextInput, AppState } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Linking } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import { api, type Order, APIError } from '@/lib/api-client';
 import { useToast } from '@/contexts/ToastContext';
 import { formatPrice } from '@/lib/utils';
@@ -130,7 +130,7 @@ export default function OrdersScreen() {
   const handlePay = async (orderId: string) => {
     try {
       const pref = await api.payments.createPreference(orderId);
-      await Linking.openURL(pref.init_point);
+      await WebBrowser.openBrowserAsync(pref.init_point);
     } catch (err) {
       showToast(err instanceof APIError ? err.message : 'Erro ao abrir pagamento', 'error');
     }

@@ -111,6 +111,13 @@ export default function TicketDetailScreen() {
             />
           </View>
 
+          {/* Instruction */}
+          {isActive && (
+            <Text className="text-sm text-violet-600 font-semibold mt-3 mb-1 text-center">
+              Apresente este QR code na entrada
+            </Text>
+          )}
+
           {/* Code */}
           <Text className="text-sm text-gray-400 font-mono">
             #{ticket.code}
@@ -157,7 +164,7 @@ export default function TicketDetailScreen() {
           </View>
 
           <View className="flex-row justify-between py-2 border-b border-gray-100">
-            <Text className="text-gray-500">Código</Text>
+            <Text className="text-gray-500">Codigo</Text>
             <Text className="text-gray-900 font-medium">#{ticket.code.slice(0, 12)}</Text>
           </View>
 

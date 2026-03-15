@@ -12,8 +12,19 @@
       "resizeMode": "contain",
       "backgroundColor": "#7c3aed"
     },
+    "notification": {
+      "icon": "./assets/icon.png",
+      "color": "#7c3aed",
+      "androidMode": "default",
+      "androidCollapsedTitle": "Ticketify"
+    },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ticketify.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "O Ticketify precisa acessar a câmera para escanear ingressos.",
+        "UIBackgroundModes": ["remote-notification"]
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -22,7 +33,13 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "com.anonymous.ticketify"
+      "package": "com.ticketify.app",
+      "permissions": [
+        "CAMERA",
+        "VIBRATE",
+        "RECEIVE_BOOT_COMPLETED"
+      ],
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -30,7 +47,16 @@
     },
     "plugins": [
       "expo-router",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#7c3aed",
+          "defaultChannel": "default"
+        }
+      ]
     ]
   }
 }

@@ -3,7 +3,7 @@ import { View, Text, ScrollView, Pressable, ActivityIndicator } from 'react-nati
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Linking } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import { api, APIError } from '@/lib/api-client';
 import { useCart, type CartItem } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -90,7 +90,7 @@ function PostCheckoutView({ orders }: { orders: CreatedOrder[] }) {
       const pref = orderIds.length === 1
         ? await api.payments.createPreference(orderIds[0])
         : await api.payments.createBundlePreference(orderIds);
-      await Linking.openURL(pref.init_point);
+      await WebBrowser.openBrowserAsync(pref.init_point);
       router.replace({ pathname: '/payment/pending', params: { orderId: orderIds[0] } });
     } catch (err) {
       showToast(err instanceof APIError ? err.message : 'Erro ao abrir pagamento', 'error');
