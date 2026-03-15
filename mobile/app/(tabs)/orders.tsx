@@ -216,7 +216,7 @@ export default function OrdersScreen() {
           data={filteredOrders}
           keyExtractor={o => o.id}
           contentContainerStyle={{ padding: 16 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#7c3aed']} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#534AB7']} />}
           renderItem={({ item }) => <OrderCard order={item} onPay={handlePay} />}
         />
       )}

@@ -145,7 +145,7 @@ export default function EventsScreen() {
         <Ionicons
           name={showPast ? 'checkbox' : 'square-outline'}
           size={20}
-          color={showPast ? '#7c3aed' : '#9ca3af'}
+          color={showPast ? '#534AB7' : '#9ca3af'}
         />
         <Text className={`ml-2 text-sm ${showPast ? 'text-violet-600 font-medium' : 'text-gray-500'}`}>
           Ver Anteriores
@@ -190,8 +190,8 @@ export default function EventsScreen() {
         <RefreshControl
           refreshing={isRefreshing}
           onRefresh={handleRefresh}
-          colors={['#7c3aed']}
-          tintColor="#7c3aed"
+          colors={['#534AB7']}
+          tintColor="#534AB7"
         />
       }
       onEndReached={handleLoadMore}
@@ -199,7 +199,7 @@ export default function EventsScreen() {
       ListFooterComponent={
         isLoadingMore ? (
           <View className="py-4 items-center">
-            <ActivityIndicator size="small" color="#7c3aed" />
+            <ActivityIndicator size="small" color="#534AB7" />
           </View>
         ) : null
       }

@@ -18,7 +18,16 @@ export const metadata: Metadata = {
   title: "Ticketify - Venda de Ingressos Online",
   description: "Plataforma completa para venda e gestão de ingressos online. Segura, rápida e fácil de usar.",
   manifest: "/manifest.json",
-  themeColor: "#7c3aed",
+  themeColor: "#534AB7",
+  icons: {
+    icon: "/favicon.png",
+    apple: "/apple-touch-icon.png",
+  },
+  openGraph: {
+    title: "Ticketify - Venda de Ingressos Online",
+    description: "Plataforma completa para venda e gestão de ingressos online. Segura, rápida e fácil de usar.",
+    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",

@@ -91,7 +91,7 @@ export default function VerifyPhoneScreen() {
       <View className="p-6">
         <View className="items-center mb-6">
           <View className="w-16 h-16 rounded-full bg-violet-100 items-center justify-center mb-4">
-            <Ionicons name="call" size={32} color="#7c3aed" />
+            <Ionicons name="call" size={32} color="#534AB7" />
           </View>
           <Text className="text-gray-700 text-center">
             {user?.phone_number

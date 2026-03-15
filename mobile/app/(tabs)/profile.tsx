@@ -131,7 +131,7 @@ export default function ProfileScreen() {
       {/* Avatar + basic info */}
       <View className={`${bgCard} rounded-xl p-6 items-center`} style={{ elevation: 2 }}>
         <View className="w-20 h-20 rounded-full bg-violet-100 items-center justify-center mb-4">
-          <Ionicons name="person" size={40} color="#7c3aed" />
+          <Ionicons name="person" size={40} color="#534AB7" />
         </View>
 
         {editingName ? (
@@ -262,7 +262,7 @@ export default function ProfileScreen() {
           style={{ elevation: 2 }}
           onPress={() => router.push('/scanner')}
         >
-          <Ionicons name="qr-code-outline" size={20} color="#7c3aed" />
+          <Ionicons name="qr-code-outline" size={20} color="#534AB7" />
           <Text className={`${isDark ? 'text-gray-300' : 'text-gray-700'} ml-3 flex-1 font-medium`}>
             Validar Ingressos
           </Text>
@@ -277,7 +277,7 @@ export default function ProfileScreen() {
           style={{ elevation: 2 }}
           onPress={() => router.push('/settings/become-organizer')}
         >
-          <Ionicons name="star-outline" size={20} color="#7c3aed" />
+          <Ionicons name="star-outline" size={20} color="#534AB7" />
           <Text className={`${isDark ? 'text-gray-300' : 'text-gray-700'} ml-3 flex-1 font-medium`}>
             Se Tornar Organizador
           </Text>

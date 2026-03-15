@@ -13,8 +13,8 @@ const slides = [
     icon: 'calendar' as const,
     title: 'Descubra Eventos',
     description: 'Encontre shows, festivais, workshops e muito mais perto de você.',
-    color: '#7c3aed',
-    bg: '#ede9fe',
+    color: '#534AB7',
+    bg: '#EEEDFE',
   },
   {
     icon: 'shield-checkmark' as const,
@@ -99,7 +99,7 @@ export default function OnboardingScreen() {
             style={{
               width: currentIndex === i ? 24 : 8,
               height: 8,
-              backgroundColor: currentIndex === i ? '#7c3aed' : '#d1d5db',
+              backgroundColor: currentIndex === i ? '#534AB7' : '#d1d5db',
             }}
           />
         ))}

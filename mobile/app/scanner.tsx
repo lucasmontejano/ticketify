@@ -64,7 +64,7 @@ export default function ScannerScreen() {
   if (!permission.granted) {
     return (
       <SafeAreaView className={`flex-1 ${bgMain} justify-center items-center px-6`}>
-        <Ionicons name="camera-outline" size={64} color="#7c3aed" />
+        <Ionicons name="camera-outline" size={64} color="#534AB7" />
         <Text className={`text-lg font-bold ${textPrimary} mt-4 text-center`}>
           Permissão de Câmera
         </Text>

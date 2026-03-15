@@ -33,7 +33,7 @@ function CartItemCard({
     <View className="px-4 py-3">
       <View className="flex-row items-start">
         <View className="w-9 h-9 rounded-lg bg-violet-100 items-center justify-center mr-3 mt-0.5">
-          <Ionicons name="ticket-outline" size={18} color="#7c3aed" />
+          <Ionicons name="ticket-outline" size={18} color="#534AB7" />
         </View>
         <View className="flex-1 mr-3">
           <Text className="font-semibold text-gray-900">{item.ticketTypeName}</Text>
@@ -116,7 +116,7 @@ function PostCheckoutView({ orders }: { orders: CreatedOrder[] }) {
           <View key={order.id} className="bg-white rounded-xl p-4 mb-3" style={{ elevation: 1 }}>
             <View className="flex-row items-start">
               <View className="w-9 h-9 rounded-lg bg-violet-100 items-center justify-center mr-3">
-                <Ionicons name="ticket-outline" size={18} color="#7c3aed" />
+                <Ionicons name="ticket-outline" size={18} color="#534AB7" />
               </View>
               <View className="flex-1">
                 <Text className="font-semibold text-gray-900">{order.eventTitle}</Text>
@@ -263,7 +263,7 @@ export default function CartScreen() {
             {/* Event header */}
             <View className="px-4 py-3 bg-gray-50 border-b border-gray-100 flex-row items-center">
               <View className="w-8 h-8 rounded-lg bg-violet-100 items-center justify-center mr-3">
-                <Ionicons name="calendar-outline" size={16} color="#7c3aed" />
+                <Ionicons name="calendar-outline" size={16} color="#534AB7" />
               </View>
               <View className="flex-1">
                 <Text className="font-semibold text-gray-900" numberOfLines={1}>

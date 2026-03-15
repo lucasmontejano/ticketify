@@ -132,21 +132,21 @@ export default function TicketDetailScreen() {
 
           {ticket.event?.event_date && (
             <View className="flex-row items-center mb-2">
-              <Ionicons name="calendar-outline" size={18} color="#7c3aed" />
+              <Ionicons name="calendar-outline" size={18} color="#534AB7" />
               <Text className="text-gray-700 ml-2">{formatDate(ticket.event.event_date)}</Text>
             </View>
           )}
 
           {ticket.event?.venue && (
             <View className="flex-row items-center mb-2">
-              <Ionicons name="location-outline" size={18} color="#7c3aed" />
+              <Ionicons name="location-outline" size={18} color="#534AB7" />
               <Text className="text-gray-700 ml-2">{ticket.event.venue}</Text>
             </View>
           )}
 
           {(ticket.event?.city || ticket.event?.state) && (
             <View className="flex-row items-center">
-              <Ionicons name="map-outline" size={18} color="#7c3aed" />
+              <Ionicons name="map-outline" size={18} color="#534AB7" />
               <Text className="text-gray-700 ml-2">
                 {[ticket.event.city, ticket.event.state].filter(Boolean).join(' - ')}
               </Text>

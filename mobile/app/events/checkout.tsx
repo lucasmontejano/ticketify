@@ -204,7 +204,7 @@ export default function CheckoutScreen() {
             className="flex-row items-center justify-center px-4 py-3 rounded-lg border-2 border-violet-300"
             style={{ opacity: !selectedType ? 0.5 : 1 }}
           >
-            <Ionicons name="arrow-back" size={18} color="#7c3aed" />
+            <Ionicons name="arrow-back" size={18} color="#534AB7" />
             <Text className="text-violet-600 font-semibold ml-1">Continuar</Text>
           </Pressable>
           <View className="flex-1">

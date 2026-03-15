@@ -34,7 +34,7 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: '#7c3aed',
+        tabBarActiveTintColor: '#534AB7',
         tabBarInactiveTintColor: isDark ? '#6b7280' : '#9ca3af',
         tabBarStyle: {
           borderTopColor: isDark ? '#374151' : '#e5e7eb',

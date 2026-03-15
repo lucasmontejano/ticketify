@@ -122,7 +122,7 @@ export async function setupNotificationChannel(): Promise<void> {
       description: 'Notificações gerais do Ticketify',
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#7c3aed',
+      lightColor: '#534AB7',
       sound: 'default',
     });
   }

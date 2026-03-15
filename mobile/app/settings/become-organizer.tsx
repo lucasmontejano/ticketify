@@ -103,7 +103,7 @@ export default function BecomeOrganizerScreen() {
   if (loading) {
     return (
       <View className="flex-1 bg-gray-50 items-center justify-center">
-        <ActivityIndicator size="large" color="#7c3aed" />
+        <ActivityIndicator size="large" color="#534AB7" />
       </View>
     );
   }

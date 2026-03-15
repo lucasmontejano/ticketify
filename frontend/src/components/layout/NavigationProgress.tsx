@@ -66,7 +66,7 @@ export default function NavigationProgress() {
       style={{ opacity: visible ? 1 : 0, transition: 'opacity 0.2s' }}
     >
       <div
-        className="h-full bg-gradient-to-r from-violet-500 to-violet-400 shadow-[0_0_8px_rgba(139,92,246,0.4)]"
+        className="h-full bg-gradient-to-r from-violet-500 to-violet-400 shadow-[0_0_8px_rgba(83,74,183,0.4)]"
         style={{
           width: `${progress}%`,
           transition: progress === 0

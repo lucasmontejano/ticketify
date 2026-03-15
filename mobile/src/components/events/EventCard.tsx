@@ -44,11 +44,11 @@ const categoryColors: Record<string, string> = {
 };
 
 const gradientColors = [
-  ['#8b5cf6', '#ec4899'],
+  ['#7F77DD', '#ec4899'],
   ['#6366f1', '#06b6d4'],
   ['#f59e0b', '#ef4444'],
   ['#22c55e', '#14b8a6'],
-  ['#6366f1', '#8b5cf6'],
+  ['#6366f1', '#7F77DD'],
   ['#f43f5e', '#f59e0b'],
 ];
 

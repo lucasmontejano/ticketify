@@ -74,7 +74,7 @@ func (s *EmailService) SendOrderConfirmationDetailed(to, orderID string, amount 
 	subject := fmt.Sprintf("Pedido confirmado - %s - Ticketify", eventName)
 	body := fmt.Sprintf(`
 		<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-			<div style="background-color: #7c3aed; padding: 20px; text-align: center;">
+			<div style="background-color: #534AB7; padding: 20px; text-align: center;">
 				<h1 style="color: #ffffff; margin: 0;">Ticketify</h1>
 			</div>
 			<div style="padding: 30px; background-color: #ffffff;">
@@ -82,7 +82,7 @@ func (s *EmailService) SendOrderConfirmationDetailed(to, orderID string, amount 
 				<p>Seu pagamento foi aprovado e seus ingressos já estão disponíveis.</p>
 
 				<div style="background-color: #f3f4f6; border-radius: 8px; padding: 20px; margin: 20px 0;">
-					<h3 style="color: #7c3aed; margin-top: 0;">Detalhes do Pedido</h3>
+					<h3 style="color: #534AB7; margin-top: 0;">Detalhes do Pedido</h3>
 					<table style="width: 100%%; border-collapse: collapse;">
 						<tr>
 							<td style="padding: 8px 0; color: #666;">Pedido:</td>
@@ -110,7 +110,7 @@ func (s *EmailService) SendOrderConfirmationDetailed(to, orderID string, amount 
 						</tr>
 						<tr style="border-top: 1px solid #ddd;">
 							<td style="padding: 12px 0; color: #666; font-size: 16px;">Total:</td>
-							<td style="padding: 12px 0; text-align: right; font-weight: bold; font-size: 16px; color: #7c3aed;">R$ %.2f</td>
+							<td style="padding: 12px 0; text-align: right; font-weight: bold; font-size: 16px; color: #534AB7;">R$ %.2f</td>
 						</tr>
 					</table>
 				</div>
@@ -130,7 +130,7 @@ func (s *EmailService) SendTicketEmail(to, eventName, ticketCode string) {
 	subject := fmt.Sprintf("Seu ingresso para %s - Ticketify", eventName)
 	body := fmt.Sprintf(`
 		<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-			<div style="background-color: #7c3aed; padding: 20px; text-align: center;">
+			<div style="background-color: #534AB7; padding: 20px; text-align: center;">
 				<h1 style="color: #ffffff; margin: 0;">Ticketify</h1>
 			</div>
 			<div style="padding: 30px; background-color: #ffffff;">
@@ -138,7 +138,7 @@ func (s *EmailService) SendTicketEmail(to, eventName, ticketCode string) {
 				<p>Evento: <strong>%s</strong></p>
 				<div style="background-color: #f3f4f6; border-radius: 8px; padding: 20px; margin: 20px 0; text-align: center;">
 					<p style="color: #666; margin: 0 0 8px 0;">Código do ingresso:</p>
-					<p style="font-family: monospace; font-size: 22px; font-weight: bold; color: #7c3aed; margin: 0; letter-spacing: 2px;">%s</p>
+					<p style="font-family: monospace; font-size: 22px; font-weight: bold; color: #534AB7; margin: 0; letter-spacing: 2px;">%s</p>
 				</div>
 				<p>Apresente este código na entrada do evento.</p>
 				<p>Você também pode acessar seus ingressos na plataforma Ticketify.</p>
@@ -170,17 +170,17 @@ func (s *EmailService) SendVerificationEmail(to, name, verifyURL string) {
 	firstName := strings.SplitN(name, " ", 2)[0]
 	body := fmt.Sprintf(`
 		<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-			<div style="background-color: #7c3aed; padding: 20px; text-align: center;">
+			<div style="background-color: #534AB7; padding: 20px; text-align: center;">
 				<h1 style="color: #ffffff; margin: 0;">Ticketify</h1>
 			</div>
 			<div style="padding: 30px; background-color: #ffffff;">
 				<h2 style="color: #1a1a1a;">Olá, %s!</h2>
 				<p>Para completar seu cadastro e poder realizar compras, confirme seu endereço de email clicando no botão abaixo:</p>
 				<div style="text-align: center; margin: 30px 0;">
-					<a href="%s" style="background-color: #7c3aed; color: #ffffff; padding: 14px 32px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px;">Verificar Email</a>
+					<a href="%s" style="background-color: #534AB7; color: #ffffff; padding: 14px 32px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px;">Verificar Email</a>
 				</div>
 				<p style="color: #666; font-size: 14px;">Se o botão não funcionar, copie e cole o link abaixo no seu navegador:</p>
-				<p style="color: #7c3aed; font-size: 12px; word-break: break-all;">%s</p>
+				<p style="color: #534AB7; font-size: 12px; word-break: break-all;">%s</p>
 				<p style="color: #999; font-size: 12px;">Este link expira em 1 hora.</p>
 			</div>
 			<div style="padding: 15px; text-align: center; background-color: #f9fafb;">

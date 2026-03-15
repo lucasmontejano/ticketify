@@ -41,7 +41,7 @@ function TicketCard({ ticket }: { ticket: Ticket }) {
     >
       <View className="flex-row">
         <View className="w-12 h-12 rounded-lg bg-violet-100 items-center justify-center mr-3">
-          <Ionicons name="qr-code-outline" size={24} color="#7c3aed" />
+          <Ionicons name="qr-code-outline" size={24} color="#534AB7" />
         </View>
         <View className="flex-1">
           <View className="flex-row items-start justify-between">
@@ -196,7 +196,7 @@ export default function TicketsScreen() {
           data={filteredTickets}
           keyExtractor={t => t.id}
           contentContainerStyle={{ padding: 16 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#7c3aed']} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#534AB7']} />}
           renderItem={({ item }) => <TicketCard ticket={item} />}
         />
       )}

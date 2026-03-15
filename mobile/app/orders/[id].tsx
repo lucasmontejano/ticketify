@@ -11,11 +11,11 @@ import Skeleton from '@/components/ui/Skeleton';
 
 const statusConfig: Record<string, { label: string; bg: string; text: string; icon: string; iconColor: string; iconBg: string }> = {
   PENDING: { label: 'Pendente', bg: 'bg-yellow-100', text: 'text-yellow-800', icon: 'time', iconColor: '#d97706', iconBg: 'bg-amber-100' },
-  PROCESSING: { label: 'Processando', bg: 'bg-violet-100', text: 'text-violet-800', icon: 'sync', iconColor: '#7c3aed', iconBg: 'bg-violet-100' },
+  PROCESSING: { label: 'Processando', bg: 'bg-violet-100', text: 'text-violet-800', icon: 'sync', iconColor: '#534AB7', iconBg: 'bg-violet-100' },
   CONFIRMED: { label: 'Confirmado', bg: 'bg-green-100', text: 'text-green-800', icon: 'checkmark-circle', iconColor: '#16a34a', iconBg: 'bg-green-100' },
   REJECTED: { label: 'Rejeitado', bg: 'bg-red-100', text: 'text-red-800', icon: 'close-circle', iconColor: '#dc2626', iconBg: 'bg-red-100' },
   CANCELLED: { label: 'Cancelado', bg: 'bg-gray-100', text: 'text-gray-800', icon: 'close-circle', iconColor: '#6b7280', iconBg: 'bg-gray-100' },
-  REFUNDED: { label: 'Reembolsado', bg: 'bg-purple-100', text: 'text-purple-800', icon: 'arrow-undo', iconColor: '#9333ea', iconBg: 'bg-purple-100' },
+  REFUNDED: { label: 'Reembolsado', bg: 'bg-purple-100', text: 'text-purple-800', icon: 'arrow-undo', iconColor: '#534AB7', iconBg: 'bg-purple-100' },
   CHARGEBACK: { label: 'Chargeback', bg: 'bg-red-100', text: 'text-red-800', icon: 'warning', iconColor: '#dc2626', iconBg: 'bg-red-100' },
 };
 
@@ -126,7 +126,7 @@ export default function OrderDetailScreen() {
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ padding: 16, paddingBottom: isPending ? 100 : 16 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#7c3aed']} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#534AB7']} />}
       >
         {/* Status card */}
         <View className="bg-white rounded-xl p-5 mb-3 items-center" style={{ elevation: 1 }}>
