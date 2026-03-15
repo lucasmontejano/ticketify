@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, Pressable, RefreshControl, AppState } from 'react-native';
-import * as WebBrowser from 'expo-web-browser';
+import { openURL } from '@/lib/open-url';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -65,7 +65,7 @@ export default function OrderDetailScreen() {
     setPaying(true);
     try {
       const pref = await api.payments.createPreference(order.id);
-      await WebBrowser.openBrowserAsync(pref.init_point);
+      await openURL(pref.init_point);
     } catch (err) {
       showToast(err instanceof APIError ? err.message : 'Erro ao abrir pagamento', 'error');
     } finally {

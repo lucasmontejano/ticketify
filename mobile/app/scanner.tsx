@@ -1,11 +1,24 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { View, Text, Pressable, SafeAreaView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import { api, APIError, type Ticket } from '@/lib/api-client';
 import { useTheme } from '@/contexts/ThemeContext';
 import Button from '@/components/ui/Button';
+
+// Lazy-load expo-camera to avoid crash when native module isn't built
+let CameraView: any = null;
+let useCameraPermissions: any = null;
+let cameraAvailable = false;
+
+try {
+  const cam = require('expo-camera');
+  CameraView = cam.CameraView;
+  useCameraPermissions = cam.useCameraPermissions;
+  cameraAvailable = true;
+} catch {
+  // expo-camera native module not available
+}
 
 type ScanResult =
   | { status: 'success'; ticket: Ticket; message: string }
@@ -16,7 +29,8 @@ type ScanResult =
 export default function ScannerScreen() {
   const router = useRouter();
   const { isDark } = useTheme();
-  const [permission, requestPermission] = useCameraPermissions();
+  const permResult = cameraAvailable ? useCameraPermissions() : [null, () => {}];
+  const [permission, requestPermission] = permResult;
   const [scanning, setScanning] = useState(true);
   const [result, setResult] = useState<ScanResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -56,6 +70,23 @@ export default function ScannerScreen() {
     setResult(null);
     setScanning(true);
   };
+
+  if (!cameraAvailable) {
+    return (
+      <SafeAreaView className={`flex-1 ${bgMain} justify-center items-center px-6`}>
+        <Ionicons name="camera-outline" size={64} color="#534AB7" />
+        <Text className={`text-lg font-bold ${textPrimary} mt-4 text-center`}>
+          Câmera não disponível
+        </Text>
+        <Text className={`${textSecondary} mt-2 text-center`}>
+          É necessário rebuildar o app para usar o scanner. Execute: npx expo run:android
+        </Text>
+        <Pressable onPress={() => router.back()} className="mt-6">
+          <Text className="text-violet-600 font-medium">Voltar</Text>
+        </Pressable>
+      </SafeAreaView>
+    );
+  }
 
   if (!permission) {
     return <View className={`flex-1 ${bgMain}`} />;
