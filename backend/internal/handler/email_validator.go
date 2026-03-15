@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"net"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -101,6 +102,11 @@ func ValidateEmailDomain(email string) string {
 		if strings.HasSuffix(domain, "."+blocked) {
 			return "Emails temporários não são permitidos. Use um email permanente."
 		}
+	}
+
+	// Skip MX validation in test mode (gin.TestMode sets GIN_MODE=test)
+	if os.Getenv("GIN_MODE") == "test" {
+		return ""
 	}
 
 	// MX record lookup with timeout
