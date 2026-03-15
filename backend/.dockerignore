@@ -1,0 +1,11 @@
+.env
+.env.*
+.git
+.gitignore
+*.md
+docker-compose.yml
+docker-compose.*.yml
+tmp/
+.air.toml
+.idea/
+.vscode/

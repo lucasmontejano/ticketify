@@ -2,8 +2,10 @@ package config
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"strconv"
+	"strings"
 )
 
 type Config struct {
@@ -30,6 +32,7 @@ type Config struct {
 	TwilioAccountSID          string
 	TwilioAuthToken           string
 	TwilioPhoneNumber         string
+	AllowedOrigins            []string
 }
 
 func Load() (*Config, error) {
@@ -59,11 +62,50 @@ func Load() (*Config, error) {
 		TwilioPhoneNumber:         os.Getenv("TWILIO_PHONE_NUMBER"),
 	}
 
+	// Parse allowed origins from comma-separated env var
+	if origins := os.Getenv("CORS_ALLOWED_ORIGINS"); origins != "" {
+		for _, o := range strings.Split(origins, ",") {
+			if trimmed := strings.TrimSpace(o); trimmed != "" {
+				cfg.AllowedOrigins = append(cfg.AllowedOrigins, trimmed)
+			}
+		}
+	}
+	// Always include FrontendURL in allowed origins
+	if cfg.FrontendURL != "" {
+		found := false
+		for _, o := range cfg.AllowedOrigins {
+			if o == cfg.FrontendURL {
+				found = true
+				break
+			}
+		}
+		if !found {
+			cfg.AllowedOrigins = append(cfg.AllowedOrigins, cfg.FrontendURL)
+		}
+	}
+
 	if cfg.DatabaseURL == "" {
 		return nil, fmt.Errorf("DATABASE_URL é obrigatório")
 	}
 	if cfg.JWTSecret == "" {
 		return nil, fmt.Errorf("JWT_SECRET é obrigatório")
+	}
+
+	// Production security warnings
+	if cfg.Env == "production" {
+		weakSecrets := []string{"troque-por-uma-chave-segura", "secret", "changeme", "123456"}
+		for _, weak := range weakSecrets {
+			if cfg.JWTSecret == weak {
+				slog.Warn("SEGURANCA: JWT_SECRET esta usando um valor fraco/padrao. Troque por uma chave forte em producao!")
+				break
+			}
+		}
+		if len(cfg.JWTSecret) < 32 {
+			slog.Warn("SEGURANCA: JWT_SECRET deve ter pelo menos 32 caracteres em producao")
+		}
+		if cfg.BcryptCost < 12 {
+			slog.Warn("SEGURANCA: BCRYPT_COST deve ser >= 12 em producao", "current", cfg.BcryptCost)
+		}
 	}
 
 	return cfg, nil

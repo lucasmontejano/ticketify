@@ -136,13 +136,25 @@ func main() {
 	// Criar router
 	r := gin.Default()
 
-	// CORS - permite chamadas do Next.js
+	// CORS - permite chamadas do Next.js e apps mobile
 	r.Use(cors.New(cors.Config{
-		AllowOrigins:     []string{cfg.FrontendURL},
+		AllowOrigins:     cfg.AllowedOrigins,
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "X-Device-Fingerprint"},
-		ExposeHeaders:    []string{"Content-Length"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "X-Device-Fingerprint", "X-Request-ID"},
+		ExposeHeaders:    []string{"Content-Length", "X-Request-ID"},
 		AllowCredentials: true,
+		AllowOriginFunc: func(origin string) bool {
+			// Allow requests with no Origin header (mobile apps, server-to-server)
+			if origin == "" {
+				return true
+			}
+			for _, allowed := range cfg.AllowedOrigins {
+				if allowed == origin {
+					return true
+				}
+			}
+			return false
+		},
 	}))
 
 	// Global middleware
