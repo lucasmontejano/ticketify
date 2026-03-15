@@ -3,10 +3,11 @@ package handler
 import (
 	"context"
 	"net"
-	"os"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/gin-gonic/gin"
 )
 
 // emailRegex validates basic email format (RFC 5322 simplified)
@@ -104,8 +105,8 @@ func ValidateEmailDomain(email string) string {
 		}
 	}
 
-	// Skip MX validation in test mode (gin.TestMode sets GIN_MODE=test)
-	if os.Getenv("GIN_MODE") == "test" {
+	// Skip MX validation in test mode
+	if gin.Mode() == gin.TestMode {
 		return ""
 	}
 
